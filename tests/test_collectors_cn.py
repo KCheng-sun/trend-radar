@@ -3,7 +3,7 @@ import respx
 
 from trendradar.collectors import COLLECTORS
 
-BAIDU_URL = "https://top.baidu.com/api/board?platform=wise&tab=realtime"
+BAIDU_URL = "https://top.baidu.com/api/board?platform=pc&tab=realtime"
 ZHIHU_URL = "https://api.zhihu.com/topstory/hot-list?limit=50"
 BILI_URL = "https://api.bilibili.com/x/web-interface/search/square?limit=30"
 
@@ -12,11 +12,18 @@ BAIDU_FIXTURE = {
     "data": {
         "cards": [
             {
+                "topContent": [
+                    {
+                        "word": "置顶词条",
+                        "hotScore": "7904285",
+                        "url": "https://www.baidu.com/s?wd=%E7%BD%AE%E9%A1%B6",
+                    }
+                ],
                 "content": [
-                    {"word": "词条一", "hotScore": "456789", "url": "https://www.baidu.com/s?wd=%E8%AF%8D%E6%9D%A1%E4%B8%80"},
+                    {"word": "词条一", "hotScore": 456789, "url": "https://www.baidu.com/s?wd=%E8%AF%8D%E6%9D%A1%E4%B8%80"},
                     {"word": "词条二", "hotScore": 12345},
                     {"word": "词条三"},
-                ]
+                ],
             }
         ]
     },
@@ -33,11 +40,13 @@ ZHIHU_FIXTURE = {
 BILI_FIXTURE = {
     "code": 0,
     "data": {
-        "list": [
-            {"keyword": "词条一", "position": 1},
-            {"keyword": "词条二", "position": 5},
-            {"keyword": "词条三"},  # 无 position → 缺省序号+1
-        ]
+        "trending": {
+            "list": [
+                {"keyword": "词条一", "heat_score": 5000000},
+                {"keyword": "词条二", "heat_score": 100},
+                {"keyword": "词条三"},  # 无 heat_score
+            ]
+        }
     },
 }
 
@@ -47,9 +56,10 @@ def test_baidu_parses_realtime():
     respx.get(BAIDU_URL).respond(json=BAIDU_FIXTURE)
     entries = COLLECTORS["baidu"](httpx.Client()).collect()
     assert [(e.term, e.rank, e.heat) for e in entries] == [
-        ("词条一", 1, 456789),
-        ("词条二", 2, 12345),
-        ("词条三", 3, None),
+        ("置顶词条", 1, 7904285),
+        ("词条一", 2, 456789),
+        ("词条二", 3, 12345),
+        ("词条三", 4, None),
     ]
     assert all(e.platform == "baidu" for e in entries)
 
@@ -90,13 +100,12 @@ def test_zhihu_malformed_raises():
 def test_bilibili_parses_square():
     respx.get(BILI_URL).respond(json=BILI_FIXTURE)
     entries = COLLECTORS["bilibili"](httpx.Client()).collect()
-    assert [(e.term, e.rank) for e in entries] == [
-        ("词条一", 1),
-        ("词条二", 5),
-        ("词条三", 3),
+    assert [(e.term, e.rank, e.heat) for e in entries] == [
+        ("词条一", 1, 5000000),
+        ("词条二", 2, 100),
+        ("词条三", 3, None),
     ]
     assert all(e.platform == "bilibili" for e in entries)
-    assert all(e.heat is None for e in entries)
 
 
 @respx.mock
@@ -124,8 +133,8 @@ def test_collectors_capture_original_urls():
         return collector.collect()
 
     baidu = run("baidu", BAIDU_URL, BAIDU_FIXTURE)
-    assert baidu[0].url == "https://www.baidu.com/s?wd=%E8%AF%8D%E6%9D%A1%E4%B8%80"
-    assert baidu[1].url is None
+    assert baidu[1].url == "https://www.baidu.com/s?wd=%E8%AF%8D%E6%9D%A1%E4%B8%80"
+    assert baidu[2].url is None
 
     zhihu = run("zhihu", ZHIHU_URL, ZHIHU_FIXTURE)
     assert zhihu[0].url == "https://www.zhihu.com/question/123456"  # api 链接转人类页面

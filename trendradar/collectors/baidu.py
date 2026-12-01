@@ -5,7 +5,7 @@ from datetime import datetime
 from trendradar.collectors.base import BaseCollector, CollectorError
 from trendradar.models import RawEntry
 
-API_URL = "https://top.baidu.com/api/board?platform=wise&tab=realtime"
+API_URL = "https://top.baidu.com/api/board?platform=pc&tab=realtime"
 
 
 class BaiduCollector(BaseCollector):
@@ -15,13 +15,14 @@ class BaiduCollector(BaseCollector):
         response = self.client.get(API_URL)
         try:
             payload = response.json()
-            content = payload["data"]["cards"][0]["content"]
+            card = payload["data"]["cards"][0]
+            items = list(card.get("topContent") or []) + list(card.get("content") or [])
         except (ValueError, KeyError, IndexError, TypeError):
             raise CollectorError(f"baidu: unexpected payload shape: {response.text[:200]}") from None
 
         now = datetime.now()
         entries: list[RawEntry] = []
-        for item in content:
+        for item in items:
             term = item.get("word")
             if not term:
                 continue
@@ -45,5 +46,7 @@ class BaiduCollector(BaseCollector):
 if __name__ == "__main__":  # spike 入口
     import httpx
 
-    for e in BaiduCollector(httpx.Client()).collect():
+    from trendradar.collectors.base import UA
+
+    for e in BaiduCollector(httpx.Client(headers={"User-Agent": UA})).collect():
         print(f"#{e.rank} {e.term} (heat={e.heat})")

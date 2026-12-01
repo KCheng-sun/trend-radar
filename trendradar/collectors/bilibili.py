@@ -15,7 +15,7 @@ class BilibiliCollector(BaseCollector):
         response = self.client.get(API_URL)
         try:
             payload = response.json()
-            items = payload["data"]["list"]
+            items = payload["data"]["trending"]["list"]
         except (ValueError, KeyError, TypeError):
             raise CollectorError(f"bilibili: unexpected payload shape: {response.text[:200]}") from None
 
@@ -25,13 +25,13 @@ class BilibiliCollector(BaseCollector):
             term = item.get("keyword")
             if not term:
                 continue
-            position = item.get("position")
+            heat = item.get("heat_score")
             entries.append(
                 RawEntry(
                     platform=self.platform,
                     term=str(term),
-                    rank=int(position) if isinstance(position, int) and position > 0 else len(entries) + 1,
-                    heat=None,
+                    rank=len(entries) + 1,
+                    heat=int(heat) if isinstance(heat, (int, float)) else None,
                     captured_at=now,
                 )
             )
@@ -43,5 +43,7 @@ class BilibiliCollector(BaseCollector):
 if __name__ == "__main__":  # spike 入口
     import httpx
 
-    for e in BilibiliCollector(httpx.Client()).collect():
+    from trendradar.collectors.base import UA
+
+    for e in BilibiliCollector(httpx.Client(headers={"User-Agent": UA})).collect():
         print(f"#{e.rank} {e.term}")

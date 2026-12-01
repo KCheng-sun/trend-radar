@@ -66,5 +66,7 @@ class ZhihuCollector(BaseCollector):
 if __name__ == "__main__":  # spike 入口
     import httpx
 
-    for e in ZhihuCollector(httpx.Client()).collect():
+    from trendradar.collectors.base import UA
+
+    for e in ZhihuCollector(httpx.Client(headers={"User-Agent": UA})).collect():
         print(f"#{e.rank} {e.term} (heat={e.heat})")

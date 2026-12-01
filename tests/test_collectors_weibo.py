@@ -113,3 +113,25 @@ def test_build_collectors_respects_enabled_sources():
     settings = Settings(enabled_sources="weibo, notarealsource")
     collectors = build_collectors(settings)
     assert set(collectors) == {"weibo"}
+
+
+@respx.mock
+def test_weibo_visitor_flow_retries_after_redirect():
+    """首次调用被 302 到访客系统 → 走 genvisitor/incarnate 换 Cookie → 重试成功。"""
+    from trendradar.collectors.weibo import GENVISITOR_URL, INCARNATE_URL
+
+    api_route = respx.get(WEIBO_URL)
+    api_route.mock(
+        side_effect=[
+            httpx.Response(302, headers={"location": "https://visitor.passport.weibo.cn/visitor/visitor?entry=sinawap"}),
+            httpx.Response(200, json=WEIBO_FIXTURE),
+        ]
+    )
+    respx.post(GENVISITOR_URL).respond(
+        200, text='window.gen_callback && gen_callback({"retcode":20000000,"data":{"tid":"tid123"}});'
+    )
+    respx.get(INCARNATE_URL, params__contains={"t": "tid123"}).respond(200, json={})
+
+    entries = COLLECTORS["weibo"](httpx.Client()).collect()
+    assert entries[0].term == "词条一"
+    assert api_route.call_count == 2

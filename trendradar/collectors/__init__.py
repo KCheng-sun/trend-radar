@@ -8,6 +8,7 @@ from trendradar.collectors.base import (
 )
 from trendradar.collectors.baidu import BaiduCollector
 from trendradar.collectors.bilibili import BilibiliCollector
+from trendradar.collectors.douyin import DouyinCollector
 from trendradar.collectors.weibo import WeiboCollector
 from trendradar.collectors.zhihu import ZhihuCollector
 
@@ -16,4 +17,5 @@ COLLECTORS = {
     "baidu": BaiduCollector,
     "zhihu": ZhihuCollector,
     "bilibili": BilibiliCollector,
+    "douyin": DouyinCollector,
 }

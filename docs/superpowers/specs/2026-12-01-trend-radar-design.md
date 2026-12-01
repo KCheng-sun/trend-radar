@@ -87,7 +87,7 @@
   - 知乎热榜：www.zhihu.com/hot 页面
   - 百度热搜：top.baidu.com
   - B站热搜：api.bilibili.com 公开接口
-  - 抖音热点：待 spike 验证
+  - 抖音热点：**实测不可用（2026-12-01，HTTP 200 空 body，反爬需 cookie），已从默认源移除**；云服务器部署时可重新验证后经 `TRENDRADAR_ENABLED_SOURCES` 启用
   - GitHub trending：页面解析（无官方 API）
   - HN：官方 Firebase API（免费稳定）
   - V2EX：/api/topics/hot.json 公开接口

@@ -38,9 +38,7 @@ class Settings(BaseSettings):
 
     # 采集
     http_proxy: str = ""
-    enabled_sources: str = (
-        "weibo,baidu,zhihu,douyin,bilibili,github,hackernews,v2ex"
-    )
+    enabled_sources: str = "weibo,baidu,zhihu,bilibili,github,hackernews,v2ex"
 
     # 共识评分
     scoring_w_platform: float = 10.0

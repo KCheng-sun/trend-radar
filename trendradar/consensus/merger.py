@@ -10,7 +10,8 @@ from trendradar.store import (
     attach_term,
     create_event,
     get_event_terms,
-    list_active_events,
+    list_open_events,
+    set_event_status,
     touch_event,
 )
 
@@ -69,10 +70,11 @@ def merge_terms(
     if not new_entries:
         return MergeResult(new_event_ids=[], merged_count=0)
 
-    active = list_active_events(conn)[:MAX_ACTIVE_EVENTS_IN_PROMPT]
+    open_events = list_open_events(conn)[:MAX_ACTIVE_EVENTS_IN_PROMPT]
+    status_by_id = {e.event_id: e.status for e in open_events}
     active_terms: dict[int, set[tuple[str, str]]] = {}
     active_events_payload: list[tuple[int, list[str]]] = []
-    for event in active:
+    for event in open_events:
         terms = get_event_terms(conn, event.event_id)
         active_terms[event.event_id] = {(t.term, t.platform) for t in terms}
         active_events_payload.append((event.event_id, [t.term for t in terms]))
@@ -124,6 +126,8 @@ def merge_terms(
         else:
             attach_term(conn, event_id, entry.term, entry.platform)
             touch_event(conn, event_id)
+            if status_by_id.get(event_id) == "cooling":
+                set_event_status(conn, event_id, "active")  # 新同义词条 → 复活
             merged_count += 1
 
     logger.info(

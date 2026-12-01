@@ -174,6 +174,49 @@ def test_cooling_and_archive_transitions():
     assert kv_get(conn, f"occ:{e2}") is None
 
 
+def test_cooling_event_revives_when_term_reappears():
+    conn = _conn()
+    # 第一轮：词条上榜 → 建事件
+    collectors = {"src": FakeCollector("src", [_entry("weibo", "词条A", 1)])}
+    llm1 = QueueLLM(
+        [
+            {"assignments": [{"term": "词条A", "event_id": None}]},
+            _details_response,
+        ]
+    )
+    run_cycle(Settings(), conn, collectors=collectors, llm=llm1)
+    eid = list_active_events(conn)[0].event_id
+
+    # 换榜（词条A掉出）且 last_seen 拔回 3 小时前 → 无现势、超时 → cooling
+    collectors2 = {"src": FakeCollector("src", [_entry("weibo", "词条B", 1)])}
+    llm2 = QueueLLM(
+        [
+            {"assignments": [{"term": "词条B", "event_id": None}]},
+            _details_response,
+        ]
+    )
+    conn.execute(
+        "UPDATE events SET last_seen_at = ? WHERE id = ?",
+        ((datetime.now() - timedelta(hours=3)).isoformat(), eid),
+    )
+    conn.commit()
+    run_cycle(Settings(), conn, collectors=collectors2, llm=llm2)
+    assert get_event(conn, eid).status == "cooling"
+
+    # 词条A重新上榜：词条已附着 → 不应调 LLM、不应新建重复事件；应复活+重新评分
+    collectors3 = {"src": FakeCollector("src", [_entry("weibo", "词条A", 1)])}
+    llm3 = QueueLLM([])  # 任何调用都会 IndexError
+    run_cycle(Settings(), conn, collectors=collectors3, llm=llm3)
+
+    assert get_event(conn, eid).status == "active"
+    a_events = conn.execute(
+        "SELECT COUNT(DISTINCT event_id) FROM event_terms WHERE term = ?", ("词条A",)
+    ).fetchone()[0]
+    assert a_events == 1  # 未创建重复事件
+    assert len(get_event_scores(conn, eid)) == 2  # 重新评分
+    assert llm3.calls == 0
+
+
 def test_velocity_uses_previous_cycle_occ():
     conn = _conn()
     # 第一轮：词条 rank 10

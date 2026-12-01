@@ -185,6 +185,15 @@ def list_events_by_status(conn: sqlite3.Connection, status: str) -> list[Event]:
     return [_row_to_event(r) for r in rows]
 
 
+def list_open_events(conn: sqlite3.Connection) -> list[Event]:
+    """未归档事件（active + cooling），last_seen 倒序。"""
+    rows = conn.execute(
+        "SELECT id, title, summary, importance, first_seen_at, last_seen_at, status "
+        "FROM events WHERE status IN ('active','cooling') ORDER BY last_seen_at DESC"
+    ).fetchall()
+    return [_row_to_event(r) for r in rows]
+
+
 def create_event(conn: sqlite3.Connection, term: str, platform: str) -> int:
     now = _now()
     cur = conn.execute(

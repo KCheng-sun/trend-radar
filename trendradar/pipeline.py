@@ -22,7 +22,7 @@ from trendradar.store import (
     kv_get,
     kv_set,
     list_active_events,
-    list_events_by_status,
+    list_open_events,
     prune_raw_entries,
     save_dev_items,
     save_raw_entries,
@@ -82,10 +82,10 @@ def run_cycle(
         if items:
             save_dev_items(conn, platform, items)
 
-    # 2. 新词条：当前榜中未被活动事件附着的 (term, platform)
+    # 2. 新词条：当前榜中未被开放事件（active+cooling）附着的 (term, platform)
     current = get_current_terms(conn)
     attached: set[tuple[str, str]] = set()
-    for event in list_active_events(conn):
+    for event in list_open_events(conn):
         attached |= {(t.term, t.platform) for t in get_event_terms(conn, event.event_id)}
     now = datetime.now()
     flat = [
@@ -96,14 +96,14 @@ def run_cycle(
     new_entries = [e for e in flat if (e.term, e.platform) not in attached]
     merge_result = merge_terms(conn, llm, new_entries)
 
-    # 3. 评分：有现势的活动事件
+    # 3. 评分：有现势的开放事件；cooling 事件重新上榜 → 复活
     weights = ScoringWeights(
         w_platform=settings.scoring_w_platform,
         w_rank=settings.scoring_w_rank,
         w_velocity=settings.scoring_w_velocity,
     )
     scored = 0
-    for event in list_active_events(conn):
+    for event in list_open_events(conn):
         occ = current_presence(get_event_terms(conn, event.event_id), current)
         if not occ:
             continue
@@ -114,11 +114,13 @@ def run_cycle(
         score = compute_score(occ, prev_occ, weights)
         add_event_score(conn, event.event_id, score)
         touch_event(conn, event.event_id)
+        if event.status == "cooling":
+            set_event_status(conn, event.event_id, "active")
         kv_set(conn, f"occ:{event.event_id}", json.dumps(occ))
         scored += 1
 
     # 4. 生命周期迁移
-    for event in list_active_events(conn) + list_events_by_status(conn, "cooling"):
+    for event in list_open_events(conn):
         age = datetime.now() - event.last_seen_at
         if age > timedelta(days=ARCHIVE_AFTER_DAYS):
             set_event_status(conn, event.event_id, "archived")

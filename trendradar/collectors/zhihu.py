@@ -1,0 +1,57 @@
+"""知乎热榜采集器。"""
+
+import re
+from datetime import datetime
+
+from trendradar.collectors.base import BaseCollector, CollectorError
+from trendradar.models import RawEntry
+
+API_URL = "https://api.zhihu.com/topstory/hot-list?limit=50"
+
+_NUM = re.compile(r"(\d+(?:\.\d+)?)")
+
+
+class ZhihuCollector(BaseCollector):
+    platform = "zhihu"
+
+    def collect(self) -> list[RawEntry]:
+        response = self.client.get(API_URL)
+        try:
+            payload = response.json()
+            data = payload["data"]
+            if not isinstance(data, list):
+                raise TypeError
+        except (ValueError, KeyError, TypeError):
+            raise CollectorError(f"zhihu: unexpected payload shape: {response.text[:200]}") from None
+
+        now = datetime.now()
+        entries: list[RawEntry] = []
+        for item in data:
+            term = (item.get("target") or {}).get("title")
+            if not term:
+                continue
+            heat = self._parse_heat(item.get("detail_text", ""))
+            entries.append(
+                RawEntry(
+                    platform=self.platform,
+                    term=str(term),
+                    rank=len(entries) + 1,
+                    heat=heat,
+                    captured_at=now,
+                )
+            )
+        if not entries:
+            raise CollectorError("zhihu: no entries parsed")
+        return entries
+
+    @staticmethod
+    def _parse_heat(text: str) -> int | None:
+        match = _NUM.search(str(text))
+        return int(float(match.group(1))) if match else None
+
+
+if __name__ == "__main__":  # spike 入口
+    import httpx
+
+    for e in ZhihuCollector(httpx.Client()).collect():
+        print(f"#{e.rank} {e.term} (heat={e.heat})")

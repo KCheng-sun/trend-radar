@@ -13,6 +13,7 @@
   .card h2 { margin: 0 0 6px; font-size: 17px; }
   .meta { color: #777; font-size: 12px; margin-top: 6px; }
   .badge { display: inline-block; background: #eef; border-radius: 4px; padding: 1px 7px; margin-right: 4px; font-size: 11px; }
+  .badge-link { color: #2563c9; text-decoration: none; }
   .trend-up { color: #c0392b; } .trend-down { color: #27ae60; }
   .empty { text-align: center; color: #999; padding: 60px 0; }
 </style>
@@ -26,7 +27,7 @@
     <h2>{{ c.stars }} {{ c.title }} <span class="{% if c.trend == '↑' %}trend-up{% elif c.trend == '↓' %}trend-down{% endif %}">{{ c.trend }}</span></h2>
     <div>{{ c.summary }}</div>
     <div class="meta">
-      {% for p in c.platforms %}<span class="badge">{{ p }}</span>{% endfor %}
+      {% for p in c.platforms %}{% if board_links.get(p) %}<a class="badge badge-link" href="{{ board_links[p] }}">{{ p }}↗</a>{% else %}<span class="badge">{{ p }}</span>{% endif %}{% endfor %}
       共识分 {{ '%.0f'|format(c.score) }}
       {{ c.spark|safe }}
       <a href="/events/{{ c.event_id }}">详情</a>

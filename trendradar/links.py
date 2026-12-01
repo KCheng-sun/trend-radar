@@ -1,0 +1,28 @@
+"""来源平台的外链映射：热榜页与词条搜索页（中文词条需 URL 编码）。"""
+
+from urllib.parse import quote
+
+PLATFORM_BOARD = {
+    "weibo": "https://s.weibo.com/top/summary",
+    "baidu": "https://top.baidu.com/board?platform=wise&tab=realtime",
+    "zhihu": "https://www.zhihu.com/hot",
+    "bilibili": "https://search.bilibili.com/hot?keyword=1",
+    "douyin": "https://www.douyin.com/hot",
+}
+
+PLATFORM_SEARCH = {
+    "weibo": "https://s.weibo.cn/weibo?q={q}",
+    "baidu": "https://www.baidu.com/s?wd={q}",
+    "zhihu": "https://www.zhihu.com/search?q={q}&type=content",
+    "bilibili": "https://search.bilibili.com/all?keyword={q}",
+    "douyin": "https://www.douyin.com/search/{q}",
+}
+
+
+def board_url(platform: str) -> str | None:
+    return PLATFORM_BOARD.get(platform)
+
+
+def search_url(platform: str, term: str) -> str | None:
+    template = PLATFORM_SEARCH.get(platform)
+    return template.format(q=quote(term)) if template else None

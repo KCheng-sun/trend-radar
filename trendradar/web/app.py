@@ -9,6 +9,7 @@ from fastapi.templating import Jinja2Templates
 
 from trendradar.config import Settings
 from trendradar.consensus.scoring import current_presence
+from trendradar.links import board_url, search_url
 from trendradar.store import (
     get_current_terms,
     get_event,
@@ -23,6 +24,8 @@ from trendradar.web.svg import curve_svg, sparkline_svg
 templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 
 SPARKLINE_POINTS = 24
+
+PLATFORMS = ["weibo", "baidu", "zhihu", "bilibili", "douyin"]
 
 
 def _check_token(settings: Settings, token: str | None, x_token: str | None) -> None:
@@ -74,7 +77,7 @@ def create_app(settings: Settings, conn: sqlite3.Connection) -> FastAPI:
         return templates.TemplateResponse(
             request,
             "board.html",
-            {"cards": cards, "has_token": bool(settings.dashboard_token)},
+            {"cards": cards, "board_links": {p: board_url(p) for p in PLATFORMS}, "has_token": bool(settings.dashboard_token)},
         )
 
     @app.get("/events/{event_id}", response_class=HTMLResponse)
@@ -89,7 +92,10 @@ def create_app(settings: Settings, conn: sqlite3.Connection) -> FastAPI:
         if event is None:
             raise HTTPException(status_code=404, detail="event not found")
         history = [s for _, s in get_event_scores(conn, event_id)]
-        terms = get_event_terms(conn, event_id)
+        term_rows = [
+            {"platform": t.platform, "term": t.term, "url": search_url(t.platform, t.term)}
+            for t in get_event_terms(conn, event_id)
+        ]
         return templates.TemplateResponse(
             request,
             "detail.html",
@@ -97,7 +103,7 @@ def create_app(settings: Settings, conn: sqlite3.Connection) -> FastAPI:
                 "event": event,
                 "stars": "⭐" * event.importance if event.importance else "",
                 "curve": curve_svg(history),
-                "terms": terms,
+                "terms": term_rows,
             },
         )
 

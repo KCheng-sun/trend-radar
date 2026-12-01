@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from jinja2 import Environment
 
 from trendradar.consensus.scoring import MIN_CONSENSUS_PLATFORMS, current_presence
+from trendradar.links import PLATFORM_BOARD
 from trendradar.models import DevBoardItem
 from trendradar.store import (
     get_current_terms,
@@ -134,7 +135,7 @@ DIGEST_TEMPLATE = """
   <li>
     <b>{{ e.title }}</b> {{ "⭐" * e.importance }} {{ e.trend }}<br/>
     {{ e.summary }}<br/>
-    <small>来源：{{ e.platforms|join(" · ") }}</small>
+    <small>来源：{% for p in e.platforms %}{% if board_links.get(p) %}<a href="{{ board_links[p] }}">{{ p }}↗</a>{% else %}{{ p }}{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</small>
   </li>
   {% endfor %}
 </ol>
@@ -167,4 +168,5 @@ def render_digest_html(digest: Digest, date: datetime) -> str:
         rising=digest.rising,
         cooling=digest.cooling,
         dev_boards=digest.dev_boards,
+        board_links=PLATFORM_BOARD,
     )

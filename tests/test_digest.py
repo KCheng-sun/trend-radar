@@ -160,3 +160,12 @@ def test_render_contains_title_and_sections():
     assert "降温中" in html
     assert "user/repo" in html
     assert "事件二摘要" in html
+
+
+def test_render_platforms_linked_to_boards():
+    conn = _conn()
+    _seed_full(conn)
+    digest = build_digest(conn)
+    html = render_digest_html(digest, datetime.now())
+    assert 'href="https://www.zhihu.com/hot"' in html
+    assert 'href="https://s.weibo.com/top/summary"' in html

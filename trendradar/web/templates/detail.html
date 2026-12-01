@@ -27,7 +27,9 @@
   <div class="card">
     <h2>关联词条</h2>
     <ul>
-      {% for t in terms %}<li><span class="badge">{{ t.platform }}</span> {{ t.term }}</li>{% endfor %}
+      {% for t in terms %}
+      <li><span class="badge">{{ t.platform }}</span> {% if t.url %}<a href="{{ t.url }}">{{ t.term }}↗</a>{% else %}{{ t.term }}{% endif %}</li>
+      {% endfor %}
     </ul>
   </div>
 </div>

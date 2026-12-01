@@ -144,3 +144,19 @@ def test_svg_not_escaped_on_pages():
     assert "<svg" in board_html  # 转义会变成 &lt;svg
     detail_html = client.get("/events/1").text
     assert "<polyline" in detail_html
+
+
+def test_board_badges_link_to_platform_boards():
+    client, conn = _client()
+    _seed_event(conn)
+    html = client.get("/").text
+    assert 'href="https://s.weibo.com/top/summary"' in html
+    assert 'href="https://www.zhihu.com/hot"' in html
+
+
+def test_detail_terms_link_to_platform_search():
+    client, conn = _client()
+    _seed_event(conn)
+    html = client.get("/events/1").text
+    assert "s.weibo.cn/weibo?q=%E8%AF%8D%E6%9D%A1%E4%B8%80" in html
+    assert "zhihu.com/search" in html

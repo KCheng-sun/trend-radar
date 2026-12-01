@@ -9,7 +9,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="TRENDRADAR_",
-        env_file=".env",
+        env_file=None,  # 默认不读文件；仅 Settings.load() 显式读 .env，避免测试受环境影响
         env_file_encoding="utf-8",
         extra="ignore",
     )

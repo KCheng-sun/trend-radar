@@ -1,0 +1,32 @@
+[project]
+name = "trendradar"
+version = "0.1.0"
+description = "热点雷达：自托管多平台热榜采集、共识分析与每日早报推送"
+requires-python = ">=3.12"
+dependencies = [
+    "httpx>=0.27",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+    "openai>=1.40",
+    "jinja2>=3.1",
+    "fastapi>=0.111",
+    "uvicorn>=0.30",
+    "apscheduler>=3.10",
+    "beautifulsoup4>=4.12",
+]
+
+[project.optional-dependencies]
+test = [
+    "pytest>=8",
+    "respx>=0.21",
+]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["trendradar*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

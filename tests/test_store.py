@@ -10,6 +10,7 @@ from trendradar.store import (
     get_dev_board,
     get_event_scores,
     get_event_terms,
+    get_translations,
     init_db,
     kv_get,
     kv_set,
@@ -18,6 +19,7 @@ from trendradar.store import (
     prune_raw_entries,
     save_dev_items,
     save_raw_entries,
+    save_translation,
     set_event_status,
     touch_event,
     update_event_details,
@@ -131,3 +133,42 @@ def test_log_push():
     log_push(conn, "email", "早报", "<html></html>")
     rows = conn.execute("SELECT channel, subject FROM push_log").fetchall()
     assert rows == [("email", "早报")]
+
+
+# ---- V1.1: desc 字段、翻译缓存表、迁移 ----
+
+def test_dev_items_with_desc_roundtrip():
+    conn = _conn()
+    save_dev_items(
+        conn,
+        "github",
+        [DevBoardItem(platform="github", title="user/repo", rank=1, url="https://github.com/user/repo", extra="1,234 stars", desc="A great tool")],
+    )
+    board = get_dev_board(conn)
+    assert board["github"][0].desc == "A great tool"
+
+
+def test_translations_roundtrip():
+    conn = _conn()
+    save_translation(conn, "Show HN: A new tool", "Show HN：一个新工具")
+    hits = get_translations(conn, ["Show HN: A new tool", "not cached"])
+    assert hits == {"Show HN: A new tool": "Show HN：一个新工具"}
+
+
+def test_init_db_migrates_old_dev_items():
+    conn = sqlite3.connect(":memory:")
+    # 旧 schema（无 desc 列）
+    conn.executescript(
+        "CREATE TABLE dev_items (id INTEGER PRIMARY KEY AUTOINCREMENT, platform TEXT NOT NULL,"
+        " rank INTEGER NOT NULL, title TEXT NOT NULL, url TEXT NOT NULL, extra TEXT NOT NULL DEFAULT '',"
+        " board_time TEXT NOT NULL);"
+        "INSERT INTO dev_items(platform, rank, title, url, extra, board_time) VALUES ('hn', 1, 't', 'u', '', '2026-12-01');"
+    )
+    conn.commit()
+
+    init_db(conn)  # 迁移
+
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(dev_items)")}
+    assert "desc" in cols
+    board = get_dev_board(conn)
+    assert board["hn"][0].title == "t"  # 旧行保留

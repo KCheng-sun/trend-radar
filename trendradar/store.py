@@ -51,9 +51,15 @@ CREATE TABLE IF NOT EXISTS dev_items (
     title TEXT NOT NULL,
     url TEXT NOT NULL,
     extra TEXT NOT NULL DEFAULT '',
+    desc TEXT NOT NULL DEFAULT '',
     board_time TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_dev_platform ON dev_items(platform, board_time);
+
+CREATE TABLE IF NOT EXISTS translations (
+    orig TEXT PRIMARY KEY,
+    zh TEXT NOT NULL
+);
 
 CREATE TABLE IF NOT EXISTS push_log (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -81,7 +87,15 @@ def connect(path: str = "data/trendradar.db") -> sqlite3.Connection:
 
 def init_db(conn: sqlite3.Connection) -> None:
     conn.executescript(_SCHEMA)
+    _migrate_dev_items_desc(conn)
     conn.commit()
+
+
+def _migrate_dev_items_desc(conn: sqlite3.Connection) -> None:
+    """老库 dev_items 无 desc 列时补列（幂等）。"""
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(dev_items)")}
+    if "desc" not in cols:
+        conn.execute("ALTER TABLE dev_items ADD COLUMN desc TEXT NOT NULL DEFAULT ''")
 
 
 def _now() -> str:
@@ -136,21 +150,44 @@ def save_dev_items(conn: sqlite3.Connection, platform: str, items: list[DevBoard
     now = _now()
     conn.execute("DELETE FROM dev_items WHERE platform = ?", (platform,))
     conn.executemany(
-        "INSERT INTO dev_items(platform, rank, title, url, extra, board_time) VALUES (?,?,?,?,?,?)",
-        [(platform, i.rank, i.title, i.url, i.extra, now) for i in items],
+        "INSERT INTO dev_items(platform, rank, title, url, extra, desc, board_time) VALUES (?,?,?,?,?,?,?)",
+        [(platform, i.rank, i.title, i.url, i.extra, i.desc, now) for i in items],
     )
     conn.commit()
 
 
 def get_dev_board(conn: sqlite3.Connection) -> dict[str, list[DevBoardItem]]:
     rows = conn.execute(
-        "SELECT platform, rank, title, url, extra FROM dev_items ORDER BY platform, rank"
+        "SELECT platform, rank, title, url, extra, desc FROM dev_items ORDER BY platform, rank"
     ).fetchall()
     result: dict[str, list[DevBoardItem]] = {}
-    for platform, rank, title, url, extra in rows:
+    for platform, rank, title, url, extra, desc in rows:
         result.setdefault(platform, []).append(
-            DevBoardItem(platform=platform, title=title, rank=rank, url=url, extra=extra)
+            DevBoardItem(platform=platform, title=title, rank=rank, url=url, extra=extra, desc=desc)
         )
+    return result
+
+
+# ---------- 翻译缓存 ----------
+
+def save_translation(conn: sqlite3.Connection, orig: str, zh: str) -> None:
+    conn.execute(
+        "INSERT INTO translations(orig, zh) VALUES (?,?) "
+        "ON CONFLICT(orig) DO UPDATE SET zh = excluded.zh",
+        (orig, zh),
+    )
+    conn.commit()
+
+
+def get_translations(conn: sqlite3.Connection, texts: list[str]) -> dict[str, str]:
+    """批量查翻译缓存，仅返回命中项。"""
+    result: dict[str, str] = {}
+    for text in set(texts):
+        if not text:
+            continue
+        row = conn.execute("SELECT zh FROM translations WHERE orig = ?", (text,)).fetchone()
+        if row:
+            result[text] = row[0]
     return result
 
 

@@ -51,3 +51,4 @@ class DevBoardItem:
     rank: int
     url: str
     extra: str = ""
+    desc: str = ""  # 原始描述（如 GitHub 仓库描述，待翻译）

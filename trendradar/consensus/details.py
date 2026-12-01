@@ -4,7 +4,7 @@ import json
 import logging
 import sqlite3
 
-from trendradar.ai.llm import LLMClient
+from trendradar.ai.llm import LLMClient, LLMDailyLimitExceeded
 from trendradar.store import get_event, get_event_terms, list_open_events, update_event_details
 
 logger = logging.getLogger(__name__)
@@ -48,7 +48,13 @@ def refresh_event_details(
                 for eid in chunk
             ]
         }
-        response = llm.chat_json(SYSTEM_PROMPT, json.dumps(payload, ensure_ascii=False))
+        try:
+            response = llm.chat_json(SYSTEM_PROMPT, json.dumps(payload, ensure_ascii=False))
+        except LLMDailyLimitExceeded:
+            raise
+        except Exception:  # noqa: BLE001
+            logger.warning("details chunk starting at %d failed, skipped", start, exc_info=True)
+            continue
 
         requested = set(chunk)
         for item in response.get("events", []):

@@ -1,3 +1,4 @@
+import json
 import sqlite3
 
 from trendradar.consensus.details import refresh_event_details, reset_open_summaries
@@ -140,3 +141,34 @@ def test_details_batched_in_chunks():
 
     assert llm.calls == 3
     assert all(get_event(conn, e).summary == "一句话摘要。" for e in ids)
+
+
+def test_chunk_failure_skips_only_that_chunk():
+    """单块 LLM 超时只丢该块事件，其余块照常补摘要。"""
+    from trendradar.consensus.details import DETAILS_CHUNK
+
+    conn = _conn()
+    eids = [create_event(conn, f"词条{i}", "weibo") for i in range(DETAILS_CHUNK * 2)]
+
+    class FlakyLLM:
+        def __init__(self):
+            self.calls = 0
+
+        def chat_json(self, system: str, user: str, max_retries: int = 2) -> dict:
+            self.calls += 1
+            if self.calls == 1:
+                raise TimeoutError("llm timeout")
+            return {
+                "events": [
+                    {"event_id": item["event_id"], "title": f"标题{item['event_id']}", "summary": "摘要内容。", "importance": 2}
+                    for item in json.loads(user)["events"]
+                ] or []
+            }
+
+    refresh_event_details(conn, FlakyLLM(), eids)
+
+    first_chunk = eids[:DETAILS_CHUNK]
+    second_chunk = eids[DETAILS_CHUNK:]
+    assert all(get_event(conn, eid).summary == "" for eid in first_chunk)  # 第一块丢失
+    assert all(get_event(conn, eid).summary == "摘要内容。" for eid in second_chunk)  # 第二块保留
+

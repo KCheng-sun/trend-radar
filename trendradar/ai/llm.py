@@ -21,6 +21,9 @@ class LLMDailyLimitExceeded(LLMError):
     """当日调用配额用尽。"""
 
 
+REQUEST_TIMEOUT_SECONDS = 120.0
+
+
 def _strip_code_fence(text: str) -> str:
     text = text.strip()
     if text.startswith("```"):
@@ -41,6 +44,7 @@ class LLMClient:
         self._client = openai.OpenAI(
             base_url=settings.ark_base_url,
             api_key=settings.ark_api_key,
+            timeout=REQUEST_TIMEOUT_SECONDS,
         )
 
     # ---- 护栏 ----

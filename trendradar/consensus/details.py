@@ -9,6 +9,8 @@ from trendradar.store import get_event, get_event_terms, list_open_events, updat
 
 logger = logging.getLogger(__name__)
 
+DETAILS_CHUNK = 8
+
 SYSTEM_PROMPT = (
     "你是热点事件编辑。对每个事件，根据其关联的热榜词条，给出："
     "title（不超过20字的事件名）、"
@@ -38,31 +40,33 @@ def refresh_event_details(
     if not pending:
         return
 
-    payload = {
-        "events": [
-            {"event_id": eid, "terms": [t.term for t in get_event_terms(conn, eid)]}
-            for eid in pending
-        ]
-    }
-    response = llm.chat_json(SYSTEM_PROMPT, json.dumps(payload, ensure_ascii=False))
+    for start in range(0, len(pending), DETAILS_CHUNK):
+        chunk = pending[start : start + DETAILS_CHUNK]
+        payload = {
+            "events": [
+                {"event_id": eid, "terms": [t.term for t in get_event_terms(conn, eid)]}
+                for eid in chunk
+            ]
+        }
+        response = llm.chat_json(SYSTEM_PROMPT, json.dumps(payload, ensure_ascii=False))
 
-    requested = set(pending)
-    for item in response.get("events", []):
-        if not isinstance(item, dict):
-            continue
-        eid = item.get("event_id")
-        if eid not in requested:
-            continue  # 幻觉 id 跳过
-        title = str(item.get("title") or "")[:20]
-        summary = str(item.get("summary") or "")
-        try:
-            importance = int(item.get("importance") or 1)
-        except (ValueError, TypeError):
-            importance = 1
-        importance = max(1, min(5, importance))
-        if not title or not summary:
-            continue
-        update_event_details(conn, eid, title, summary, importance)
+        requested = set(chunk)
+        for item in response.get("events", []):
+            if not isinstance(item, dict):
+                continue
+            eid = item.get("event_id")
+            if eid not in requested:
+                continue  # 幻觉 id 跳过
+            title = str(item.get("title") or "")[:20]
+            summary = str(item.get("summary") or "")
+            try:
+                importance = int(item.get("importance") or 1)
+            except (ValueError, TypeError):
+                importance = 1
+            importance = max(1, min(5, importance))
+            if not title or not summary:
+                continue
+            update_event_details(conn, eid, title, summary, importance)
 
 
 if __name__ == "__main__":  # python -m trendradar.consensus.details [--refresh]

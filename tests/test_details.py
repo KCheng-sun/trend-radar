@@ -120,3 +120,23 @@ def test_reset_open_summaries():
     assert n == 1
     assert get_event(conn, e1).summary == ""  # 开放事件摘要清空待重生成
     assert get_event(conn, e2).summary == "归档摘要"  # archived 不动
+
+
+def test_details_batched_in_chunks():
+    conn = _conn()
+    ids = []
+    for i in range(17):
+        eid = create_event(conn, f"词条{i}", "weibo")
+        ids.append(eid)
+    response = {
+        "events": [
+            {"event_id": e, "title": f"t{e}", "summary": "一句话摘要。", "importance": 3}
+            for e in ids
+        ]
+    }
+    llm = FakeLLM(response)  # 17 个事件 → 分批 8+8+1 → 3 次调用，每批命中自己的子集
+
+    refresh_event_details(conn, llm, ids)
+
+    assert llm.calls == 3
+    assert all(get_event(conn, e).summary == "一句话摘要。" for e in ids)

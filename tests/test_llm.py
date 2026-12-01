@@ -29,7 +29,7 @@ def _install_fake_openai(monkeypatch, responses: list[str]) -> SimpleNamespace:
     fake_chat = SimpleNamespace(completions=SimpleNamespace(create=create))
 
     class FakeOpenAI:
-        def __init__(self, base_url=None, api_key=None):
+        def __init__(self, base_url=None, api_key=None, timeout=None):
             self.chat = fake_chat
 
     import trendradar.ai.llm as llm_module
@@ -101,3 +101,20 @@ def test_no_conn_skips_guard(monkeypatch):
     client = LLMClient(_settings())  # 无 conn → 不做每日限额
     assert client.chat_json("system", "user") == {"a": 1}
     assert completions.calls == 1
+
+
+def test_client_sets_request_timeout(monkeypatch):
+    import trendradar.ai.llm as llm_mod
+
+    captured = {}
+
+    class FakeOpenAI:
+        def __init__(self, base_url=None, api_key=None, timeout=None):
+            captured["timeout"] = timeout
+            self.chat = SimpleNamespace(
+                completions=SimpleNamespace(create=lambda **kw: None)
+            )
+
+    monkeypatch.setattr(llm_mod.openai, "OpenAI", FakeOpenAI)
+    LLMClient(Settings(ark_api_key="k", ark_model="m"))
+    assert captured["timeout"] == llm_mod.REQUEST_TIMEOUT_SECONDS

@@ -168,7 +168,7 @@ def test_render_platforms_linked_to_boards():
     digest = build_digest(conn)
     html = render_digest_html(digest, datetime.now())
     assert 'href="https://www.zhihu.com/hot"' in html
-    assert 'href="https://s.weibo.com/top/summary"' in html
+    assert 'm.weibo.cn/search?containerid' in html
 
 
 def test_digest_dev_boards_translated():

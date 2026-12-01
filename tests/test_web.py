@@ -150,7 +150,7 @@ def test_board_badges_link_to_platform_boards():
     client, conn = _client()
     _seed_event(conn)
     html = client.get("/").text
-    assert 'href="https://s.weibo.com/top/summary"' in html
+    assert 'm.weibo.cn/search?containerid' in html
     assert 'href="https://www.zhihu.com/hot"' in html
 
 

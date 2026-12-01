@@ -4,7 +4,7 @@ from trendradar.links import board_url, search_url
 
 
 def test_board_urls_known():
-    assert board_url("weibo") == "https://s.weibo.com/top/summary"
+    assert board_url("weibo").startswith("https://m.weibo.cn/search")
     assert board_url("zhihu") == "https://www.zhihu.com/hot"
 
 

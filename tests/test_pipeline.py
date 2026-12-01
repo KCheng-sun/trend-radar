@@ -84,7 +84,7 @@ def test_full_cycle_merges_cross_platform_event():
         ]
     )
 
-    report = run_cycle(Settings(), conn, collectors=collectors, llm=llm)
+    report = run_cycle(Settings(), conn, collectors=collectors, dev_collectors={}, llm=llm)
 
     assert report.collected == {"fakewb": 1, "fakezh": 1}
     assert report.merged_new == 1
@@ -125,7 +125,7 @@ def test_cycle_continues_when_collector_fails():
         ]
     )
 
-    report = run_cycle(Settings(), conn, collectors=collectors, llm=llm)
+    report = run_cycle(Settings(), conn, collectors=collectors, dev_collectors={}, llm=llm)
 
     assert report.collected["failsrc"] is None
     assert report.collected["oksrc"] == 1
@@ -139,7 +139,7 @@ def test_no_llm_when_nothing_new():
     collectors = {"oksrc": FakeCollector("oksrc", [_entry("weibo", "词条A", 1)])}
     llm = QueueLLM([])  # 任何调用都会 IndexError → 测试失败
 
-    report = run_cycle(Settings(), conn, collectors=collectors, llm=llm)
+    report = run_cycle(Settings(), conn, collectors=collectors, dev_collectors={}, llm=llm)
 
     assert llm.calls == 0
     assert report.llm_calls == 0
@@ -166,7 +166,7 @@ def test_cooling_and_archive_transitions():
     collectors = {"emptysrc": FakeCollector("emptysrc", [])}
     llm = QueueLLM([])
 
-    run_cycle(Settings(), conn, collectors=collectors, llm=llm)
+    run_cycle(Settings(), conn, collectors=collectors, dev_collectors={}, llm=llm)
 
     assert get_event(conn, e1).status == "cooling"
     assert get_event(conn, e2).status == "archived"
@@ -184,7 +184,7 @@ def test_cooling_event_revives_when_term_reappears():
             _details_response,
         ]
     )
-    run_cycle(Settings(), conn, collectors=collectors, llm=llm1)
+    run_cycle(Settings(), conn, collectors=collectors, dev_collectors={}, llm=llm1)
     eid = list_active_events(conn)[0].event_id
 
     # 换榜（词条A掉出）且 last_seen 拔回 3 小时前 → 无现势、超时 → cooling
@@ -200,13 +200,13 @@ def test_cooling_event_revives_when_term_reappears():
         ((datetime.now() - timedelta(hours=3)).isoformat(), eid),
     )
     conn.commit()
-    run_cycle(Settings(), conn, collectors=collectors2, llm=llm2)
+    run_cycle(Settings(), conn, collectors=collectors2, dev_collectors={}, llm=llm2)
     assert get_event(conn, eid).status == "cooling"
 
     # 词条A重新上榜：词条已附着 → 不应调 LLM、不应新建重复事件；应复活+重新评分
     collectors3 = {"src": FakeCollector("src", [_entry("weibo", "词条A", 1)])}
     llm3 = QueueLLM([])  # 任何调用都会 IndexError
-    run_cycle(Settings(), conn, collectors=collectors3, llm=llm3)
+    run_cycle(Settings(), conn, collectors=collectors3, dev_collectors={}, llm=llm3)
 
     assert get_event(conn, eid).status == "active"
     a_events = conn.execute(
@@ -229,16 +229,59 @@ def test_velocity_uses_previous_cycle_occ():
             _details_response,
         ]
     )
-    run_cycle(Settings(), conn, collectors=collectors, llm=llm1)
+    run_cycle(Settings(), conn, collectors=collectors, dev_collectors={}, llm=llm1)
     eid = list_active_events(conn)[0].event_id
     first_score = get_event_scores(conn, eid)[-1][1]
 
     # 第二轮：词条升到 rank 1 → velocity 为正
     collectors2 = {"src": FakeCollector("src", [_entry("weibo", "词条A", 1)])}
     llm2 = QueueLLM([])  # 无新词条、摘要已备
-    run_cycle(Settings(), conn, collectors=collectors2, llm=llm2)
+    run_cycle(Settings(), conn, collectors=collectors2, dev_collectors={}, llm=llm2)
     second_score = get_event_scores(conn, eid)[-1][1]
 
     # 第一轮：10 + 50/10 = 15；第二轮：10 + 50 + (50-5) = 105
     assert first_score == 15.0
     assert second_score == 105.0
+
+
+class FakeDevCollector:
+    def __init__(self, platform: str, items):
+        self.platform = platform
+        self.items = items
+
+    def collect(self):
+        return self.items
+
+
+def test_cycle_translates_new_dev_items():
+    from trendradar.models import DevBoardItem
+    from trendradar.store import get_translations
+
+    conn = _conn()
+    dev = {
+        "hn": FakeDevCollector(
+            "hn",
+            [
+                DevBoardItem("hackernews", "Show HN: Cool Tool", 1, "https://hn", "100 pts"),
+                DevBoardItem("github", "user/repo", 2, "https://github.com/user/repo", "12 stars", "A great tool"),
+            ],
+        )
+    }
+    llm1 = QueueLLM(
+        [{"translations": [
+            {"orig": "Show HN: Cool Tool", "zh": "Show HN：酷工具"},
+            {"orig": "A great tool", "zh": "一个很棒的工具"},
+        ]}]
+    )
+    run_cycle(Settings(), conn, collectors={}, dev_collectors=dev, llm=llm1)
+
+    assert llm1.calls == 1  # 仅一次翻译调用
+    assert get_translations(conn, ["Show HN: Cool Tool", "A great tool"]) == {
+        "Show HN: Cool Tool": "Show HN：酷工具",
+        "A great tool": "一个很棒的工具",
+    }
+
+    # 第二轮同板：缓存命中，不再调 LLM
+    llm2 = QueueLLM([])
+    run_cycle(Settings(), conn, collectors={}, dev_collectors=dev, llm=llm2)
+    assert llm2.calls == 0

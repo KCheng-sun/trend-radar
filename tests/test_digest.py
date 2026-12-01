@@ -169,3 +169,18 @@ def test_render_platforms_linked_to_boards():
     html = render_digest_html(digest, datetime.now())
     assert 'href="https://www.zhihu.com/hot"' in html
     assert 'href="https://s.weibo.com/top/summary"' in html
+
+
+def test_digest_dev_boards_translated():
+    from trendradar.models import DevBoardItem
+    from trendradar.store import save_dev_items, save_translation
+
+    conn = _conn()
+    save_dev_items(
+        conn, "hackernews", [DevBoardItem(platform="hackernews", title="user/repo", rank=1, url="https://github.com/user/repo")]
+    )
+    save_translation(conn, "user/repo", "用户/仓库")
+    digest = build_digest(conn)
+    html = render_digest_html(digest, datetime.now())
+    assert "用户/仓库" in html
+    assert ">user/repo<" not in html

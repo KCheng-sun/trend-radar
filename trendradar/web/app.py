@@ -9,6 +9,7 @@ from fastapi.templating import Jinja2Templates
 
 from trendradar.config import Settings
 from trendradar.consensus.scoring import current_presence
+from trendradar.consensus.translate import display_dev_board
 from trendradar.links import board_url, search_url
 from trendradar.store import (
     get_current_terms,
@@ -114,7 +115,7 @@ def create_app(settings: Settings, conn: sqlite3.Connection) -> FastAPI:
         x_token: str | None = Header(default=None),
     ):
         _authorize(token, x_token)
-        boards = get_dev_board(conn)
+        boards = display_dev_board(conn, get_dev_board(conn))
         return templates.TemplateResponse(request, "dev.html", {"boards": boards})
 
     return app

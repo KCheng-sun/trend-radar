@@ -2,9 +2,10 @@ import json
 import sqlite3
 
 from trendradar.models import DevBoardItem
-from trendradar.store import get_translations, init_db
+from trendradar.store import get_translations, init_db, save_translation
 from trendradar.consensus.translate import (
     apply_display,
+    display_dev_board,
     needs_translation,
     translate_texts,
 )
@@ -80,3 +81,18 @@ def test_apply_display():
     assert out[2].title == "中文话题"  # 无译文原样
     assert items[1].title == "English title"  # 入参不被修改
     assert out[0].desc == "A great tool" and out[0].extra == "1,234 stars"
+
+
+def test_display_dev_board():
+    conn = _conn()
+    save_translation(conn, "A great tool", "一个很棒的工具")
+    save_translation(conn, "English title", "英文标题")
+    boards = {
+        "github": [DevBoardItem("github", "user/repo", 1, "https://github.com/user/repo", "1,234 stars", "A great tool")],
+        "hackernews": [DevBoardItem("hackernews", "English title", 1, "https://hn", "100 pts")],
+    }
+
+    shown = display_dev_board(conn, boards)
+
+    assert shown["github"][0].title == "user/repo — 一个很棒的工具"
+    assert shown["hackernews"][0].title == "英文标题"

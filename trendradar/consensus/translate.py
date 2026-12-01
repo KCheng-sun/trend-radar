@@ -6,7 +6,7 @@ import sqlite3
 
 from trendradar.ai.llm import LLMClient
 from trendradar.models import DevBoardItem
-from trendradar.store import get_translations, save_translation
+from trendradar.store import get_dev_board, get_translations, save_translation
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +60,21 @@ def translate_texts(
         result[text] = final
     logger.info("translate: %d texts (%d from llm, rest cached/fallback)", len(pending), len(zh_map))
     return result
+
+
+def display_dev_board(
+    conn: sqlite3.Connection,
+    boards: dict[str, list[DevBoardItem]],
+) -> dict[str, list[DevBoardItem]]:
+    """渲染用：合并翻译缓存后的开发者板块（github→`repo — 中文描述`）。"""
+    texts: list[str] = []
+    for items in boards.values():
+        for item in items:
+            texts.append(item.title)
+            if item.desc:
+                texts.append(item.desc)
+    trans = get_translations(conn, texts)
+    return {p: apply_display(items, trans) for p, items in boards.items()}
 
 
 def apply_display(

@@ -160,3 +160,15 @@ def test_detail_terms_link_to_platform_search():
     html = client.get("/events/1").text
     assert "s.weibo.cn/weibo?q=%E8%AF%8D%E6%9D%A1%E4%B8%80" in html
     assert "zhihu.com/search" in html
+
+
+def test_dev_page_shows_translations():
+    from trendradar.models import DevBoardItem
+    from trendradar.store import save_translation
+
+    client, conn = _client()
+    save_dev_items(conn, "hackernews", [DevBoardItem(platform="hackernews", title="English title", rank=1, url="https://hn")])
+    save_translation(conn, "English title", "英文标题")
+    html = client.get("/dev").text
+    assert "英文标题" in html
+    assert "English title" not in html

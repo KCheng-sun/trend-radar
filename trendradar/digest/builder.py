@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from jinja2 import Environment
 
 from trendradar.consensus.scoring import MIN_CONSENSUS_PLATFORMS, current_presence
+from trendradar.consensus.translate import display_dev_board
 from trendradar.links import PLATFORM_BOARD
 from trendradar.models import DevBoardItem
 from trendradar.store import (
@@ -114,7 +115,7 @@ def build_digest(conn, top_n: int = 5) -> Digest | None:
         e.title
         for e in sorted(cooling_events, key=_latest, reverse=True)[:COOLING_TOP_N]
     ]
-    dev_boards = get_dev_board(conn)
+    dev_boards = display_dev_board(conn, get_dev_board(conn))
 
     if not top_events and not dev_boards:
         return None

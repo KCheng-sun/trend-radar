@@ -12,6 +12,7 @@ from trendradar.config import Settings
 from trendradar.consensus.details import refresh_event_details
 from trendradar.consensus.merger import merge_terms
 from trendradar.consensus.scoring import ScoringWeights, compute_score, current_presence
+from trendradar.consensus.translate import needs_translation, translate_texts
 from trendradar.models import RawEntry
 from trendradar.store import (
     add_event_score,
@@ -81,6 +82,23 @@ def run_cycle(
     for platform, items in dev.items():
         if items:
             save_dev_items(conn, platform, items)
+
+    # 1.5 开发者板块增量翻译（缓存去重；超限只跳过不崩周期）
+    dev_texts: list[str] = []
+    for items in dev.values():
+        if not items:
+            continue
+        for item in items:
+            if item.platform == "github":
+                if item.desc:
+                    dev_texts.append(item.desc)
+            elif needs_translation(item.title):
+                dev_texts.append(item.title)
+    if dev_texts:
+        try:
+            translate_texts(conn, llm, dev_texts)
+        except LLMDailyLimitExceeded:
+            logger.warning("llm daily limit reached; dev translation skipped")
 
     # 2. 新词条：当前榜中未被开放事件（active+cooling）附着的 (term, platform)
     current = get_current_terms(conn)

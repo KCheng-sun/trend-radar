@@ -109,7 +109,7 @@ def test_top_events_ordering_and_fields():
     assert digest is not None
     assert [e.title for e in digest.top_events] == ["事件一标题", "事件二标题"]  # E3 被 3 平台门槛过滤
     top1 = digest.top_events[0]
-    assert set(top1.platforms) == {"weibo", "zhihu", "baidu"}
+    assert {p for p, _ in top1.platforms} == {"weibo", "zhihu", "baidu"}
     assert top1.trend == "↑"
     assert digest.top_events[1].trend == "↓"
     assert top1.summary == "事件一摘要"
@@ -184,3 +184,15 @@ def test_digest_dev_boards_translated():
     html = render_digest_html(digest, datetime.now())
     assert "用户/仓库" in html
     assert ">user/repo<" not in html
+
+
+def test_digest_platforms_link_to_original_urls():
+    conn = _conn()
+    _seed_full(conn)
+    save_raw_entries(
+        conn,
+        [RawEntry(platform="zhihu", term="词条E1", rank=1, heat=None, captured_at=datetime.now(), url="https://www.zhihu.com/question/777")],
+    )
+    digest = build_digest(conn)
+    html = render_digest_html(digest, datetime.now())
+    assert 'href="https://www.zhihu.com/question/777"' in html

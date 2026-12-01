@@ -172,3 +172,27 @@ def test_dev_page_shows_translations():
     html = client.get("/dev").text
     assert "英文标题" in html
     assert "English title" not in html
+
+
+def test_links_prefer_original_item_urls():
+    client, conn = _client()
+    now = datetime.now()
+    save_raw_entries(
+        conn,
+        [
+            RawEntry("weibo", "词条一", 1, None, now, "https://m.weibo.cn/search?containerid=xyz"),
+            RawEntry("zhihu", "词条一", 2, None, now, "https://www.zhihu.com/question/42"),
+        ],
+    )
+    eid = create_event(conn, "词条一", "weibo")
+    attach_term(conn, eid, "词条一", "zhihu")
+    update_event_details(conn, eid, "事件标题", "摘要", 3)
+    add_event_score(conn, eid, 60.0)
+
+    board_html = client.get("/").text
+    assert 'href="https://m.weibo.cn/search?containerid=xyz"' in board_html  # 徽章→原始资讯页
+    assert 'href="https://www.zhihu.com/question/42"' in board_html
+
+    detail_html = client.get(f"/events/{eid}").text
+    assert 'href="https://www.zhihu.com/question/42"' in detail_html  # 词条→原始资讯页
+    assert "zhihu.com/search" not in detail_html  # 不再落到搜索页

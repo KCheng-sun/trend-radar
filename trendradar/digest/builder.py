@@ -10,6 +10,7 @@ from trendradar.links import PLATFORM_BOARD
 from trendradar.models import DevBoardItem
 from trendradar.store import (
     get_current_terms,
+    get_current_urls,
     get_dev_board,
     get_event_terms,
     get_latest_scores,
@@ -68,6 +69,7 @@ def _trend(latest: float, prev: float) -> str:
 def build_digest(conn, top_n: int = 5) -> Digest | None:
     now = datetime.now()
     current = get_current_terms(conn)
+    urls = get_current_urls(conn)
     active = list_active_events(conn)
     scores = get_latest_scores(conn, [e.event_id for e in active])
 
@@ -75,20 +77,31 @@ def build_digest(conn, top_n: int = 5) -> Digest | None:
     for event in active:
         if not event.summary:
             continue
-        presence = current_presence(get_event_terms(conn, event.event_id), current)
+        event_terms = get_event_terms(conn, event.event_id)
+        presence = current_presence(event_terms, current)
         if len({p for p, _ in presence}) < MIN_CONSENSUS_PLATFORMS:
             continue
         latest_pair = scores.get(event.event_id)
         if latest_pair is None:
             continue
         latest, prev = latest_pair
+        term_by_platform = {t.platform: t.term for t in event_terms}
+        platforms = [
+            (
+                p,
+                (urls.get((p, term_by_platform[p])) if p in term_by_platform else None)
+                or PLATFORM_BOARD.get(p)
+                or "#",
+            )
+            for p, _ in presence
+        ]
         top_events.append(
             DigestEvent(
                 event_id=event.event_id,
                 title=event.title,
                 summary=event.summary,
                 importance=event.importance,
-                platforms=[p for p, _ in presence],
+                platforms=platforms,
                 trend=_trend(latest, prev),
             )
         )
@@ -136,7 +149,7 @@ DIGEST_TEMPLATE = """
   <li>
     <b>{{ e.title }}</b> {{ "⭐" * e.importance }} {{ e.trend }}<br/>
     {{ e.summary }}<br/>
-    <small>来源：{% for p in e.platforms %}{% if board_links.get(p) %}<a href="{{ board_links[p] }}">{{ p }}↗</a>{% else %}{{ p }}{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</small>
+    <small>来源：{% for p, url in e.platforms %}<a href="{{ url }}">{{ p }}↗</a>{% if not loop.last %} · {% endif %}{% endfor %}</small>
   </li>
   {% endfor %}
 </ol>

@@ -27,6 +27,9 @@ GITHUB_HTML = """
     <h2 class="h3 lh-condensed">
       <a href="/someuser/some-repo" data-view-component="true">someuser / some-repo</a>
     </h2>
+    <p class="col-9 color-fg-muted my-1 pr-4">
+      An awesome CLI tool for managing servers
+    </p>
     <span class="d-inline-block float-sm-right">
       <svg class="octicon octicon-star"></svg>
       <span>1,234</span>
@@ -94,7 +97,9 @@ def test_github_parses_trending():
     ]
     assert items[0].url == "https://github.com/someuser/some-repo"
     assert "1,234" in items[0].extra
+    assert items[0].desc == "An awesome CLI tool for managing servers"
     assert items[1].extra == ""
+    assert items[1].desc == ""  # 无描述
 
 
 @respx.mock

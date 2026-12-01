@@ -30,6 +30,8 @@ class GithubTrendingCollector(BaseDevCollector):
             star_span = article.select_one("span.d-inline-block.float-sm-right")
             if star_span:
                 star_text = star_span.get_text(" ", strip=True)
+            desc_p = article.select_one("p")
+            desc = desc_p.get_text(" ", strip=True) if desc_p else ""
             items.append(
                 DevBoardItem(
                     platform=self.platform,
@@ -37,6 +39,7 @@ class GithubTrendingCollector(BaseDevCollector):
                     rank=len(items) + 1,
                     url=f"https://github.com{href}",
                     extra=star_text,
+                    desc=desc,
                 )
             )
         if not items:
@@ -48,4 +51,4 @@ if __name__ == "__main__":  # spike 入口
     import httpx
 
     for i in GithubTrendingCollector(httpx.Client()).collect():
-        print(f"#{i.rank} {i.title} ★{i.extra} {i.url}")
+        print(f"#{i.rank} {i.title} ★{i.extra} {i.url}\n    {i.desc}")

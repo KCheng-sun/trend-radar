@@ -8,7 +8,7 @@ from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
 from trendradar.config import Settings
-from trendradar.consensus.scoring import current_presence
+from trendradar.consensus.scoring import best_terms_by_platform, current_presence
 from trendradar.consensus.translate import display_dev_board
 from trendradar.links import board_url, search_url
 from trendradar.store import (
@@ -60,7 +60,7 @@ def create_app(settings: Settings, conn: sqlite3.Connection) -> FastAPI:
         for event in active:
             event_terms = get_event_terms(conn, event.event_id)
             presence = current_presence(event_terms, current)
-            term_by_platform = {t.platform: t.term for t in event_terms}
+            best_terms = best_terms_by_platform(event_terms, current)
             pair = scores.get(event.event_id)
             latest, prev = pair if pair else (0.0, 0.0)
             trend = "↑" if latest > prev else ("↓" if latest < prev else "—")
@@ -68,11 +68,9 @@ def create_app(settings: Settings, conn: sqlite3.Connection) -> FastAPI:
             platforms = [
                 {
                     "name": p,
-                    "url": (urls.get((p, term_by_platform[p])) if p in term_by_platform else None)
-                    or board_url(p)
-                    or "#",
+                    "url": (urls.get((p, term)) if term else None) or board_url(p) or "#",
                 }
-                for p, _ in presence
+                for p, term, _ in best_terms
             ]
             cards.append(
                 {

@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 from jinja2 import Environment
 
-from trendradar.consensus.scoring import MIN_CONSENSUS_PLATFORMS, current_presence
+from trendradar.consensus.scoring import MIN_CONSENSUS_PLATFORMS, best_terms_by_platform, current_presence
 from trendradar.consensus.translate import display_dev_board
 from trendradar.links import PLATFORM_BOARD
 from trendradar.models import DevBoardItem
@@ -85,15 +85,13 @@ def build_digest(conn, top_n: int = 5) -> Digest | None:
         if latest_pair is None:
             continue
         latest, prev = latest_pair
-        term_by_platform = {t.platform: t.term for t in event_terms}
+        best_terms = best_terms_by_platform(event_terms, current)
         platforms = [
             (
                 p,
-                (urls.get((p, term_by_platform[p])) if p in term_by_platform else None)
-                or PLATFORM_BOARD.get(p)
-                or "#",
+                (urls.get((p, term)) if term else None) or PLATFORM_BOARD.get(p) or "#",
             )
-            for p, _ in presence
+            for p, term, _ in best_terms
         ]
         top_events.append(
             DigestEvent(

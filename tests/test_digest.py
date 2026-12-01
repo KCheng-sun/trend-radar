@@ -196,3 +196,30 @@ def test_digest_platforms_link_to_original_urls():
     digest = build_digest(conn)
     html = render_digest_html(digest, datetime.now())
     assert 'href="https://www.zhihu.com/question/777"' in html
+
+
+def test_digest_platforms_dedup_by_platform_name():
+    """同平台多条词条只出一个徽章（取排名最靠前词条的链接）。"""
+    conn = _conn()
+    now = datetime.now()
+    save_raw_entries(
+        conn,
+        [
+            RawEntry("weibo", "词A", 1, None, now),
+            RawEntry("zhihu", "词A", 2, None, now),
+            RawEntry("baidu", "词A", 3, None, now),
+            RawEntry("baidu", "词A延伸", 5, None, now),
+        ],
+    )
+    eid = create_event(conn, "词A", "weibo")
+    attach_term(conn, eid, "词A", "weibo")
+    attach_term(conn, eid, "词A", "zhihu")
+    attach_term(conn, eid, "词A", "baidu")
+    attach_term(conn, eid, "词A延伸", "baidu")
+    update_event_details(conn, eid, "事件标题", "事件摘要", 4)
+    add_event_score(conn, eid, 100.0)
+
+    digest = build_digest(conn)
+    ps = [p for p, _ in digest.top_events[0].platforms]
+    assert ps.count("baidu") == 1
+    assert set(ps) == {"weibo", "zhihu", "baidu"}

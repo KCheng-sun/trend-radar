@@ -17,6 +17,26 @@ def _rank_score(occurrences: list[tuple[str, int]], w_rank: float) -> float:
     return sum(w_rank / rank for _, rank in occurrences)
 
 
+def best_terms_by_platform(
+    event_terms: list[EventTerm],
+    current: dict[str, list[tuple[str, int]]],
+) -> list[tuple[str, str, int]]:
+    """事件词条命中当前榜单 → 每平台保留排名最靠前的一条 (platform, term, rank)。
+
+用于展示层（徽章去重、取最突出词条的原文链接）；评分仍用 current_presence。"""
+    board_lookup = {
+        platform: dict(terms) for platform, terms in current.items()
+    }
+    best: dict[str, tuple[str, str, int]] = {}
+    for et in event_terms:
+        rank = board_lookup.get(et.platform, {}).get(et.term)
+        if rank is None:
+            continue
+        if et.platform not in best or rank < best[et.platform][2]:
+            best[et.platform] = (et.platform, et.term, rank)
+    return list(best.values())
+
+
 def compute_score(
     occurrences: list[tuple[str, int]],
     prev_occurrences: list[tuple[str, int]] | None,

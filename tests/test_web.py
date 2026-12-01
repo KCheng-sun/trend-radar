@@ -196,3 +196,28 @@ def test_links_prefer_original_item_urls():
     detail_html = client.get(f"/events/{eid}").text
     assert 'href="https://www.zhihu.com/question/42"' in detail_html  # 词条→原始资讯页
     assert "zhihu.com/search" not in detail_html  # 不再落到搜索页
+
+
+def test_board_badges_dedup_by_platform():
+    """同平台多条词条只出一个徽章。"""
+    client, conn = _client()
+    now = datetime.now()
+    save_raw_entries(
+        conn,
+        [
+            RawEntry("weibo", "词A", 1, None, now),
+            RawEntry("zhihu", "词A", 2, None, now),
+            RawEntry("baidu", "词A", 3, None, now),
+            RawEntry("baidu", "词A延伸", 5, None, now),
+        ],
+    )
+    eid = create_event(conn, "词A", "weibo")
+    attach_term(conn, eid, "词A", "weibo")
+    attach_term(conn, eid, "词A", "zhihu")
+    attach_term(conn, eid, "词A", "baidu")
+    attach_term(conn, eid, "词A延伸", "baidu")
+    update_event_details(conn, eid, "标题", "摘要", 3)
+    add_event_score(conn, eid, 60.0)
+
+    html = client.get("/").text
+    assert html.count(">baidu↗</a>") == 1

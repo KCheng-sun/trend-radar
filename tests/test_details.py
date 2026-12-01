@@ -1,7 +1,13 @@
 import sqlite3
 
-from trendradar.consensus.details import refresh_event_details
-from trendradar.store import create_event, get_event, init_db, update_event_details
+from trendradar.consensus.details import refresh_event_details, reset_open_summaries
+from trendradar.store import (
+    create_event,
+    get_event,
+    init_db,
+    set_event_status,
+    update_event_details,
+)
 
 
 class FakeLLM:
@@ -99,3 +105,18 @@ def test_no_call_when_empty_list():
     llm = FakeLLM({"events": []})
     refresh_event_details(conn, llm, [])
     assert llm.calls == 0
+
+
+def test_reset_open_summaries():
+    conn = _conn()
+    e1 = create_event(conn, "词条一", "weibo")
+    update_event_details(conn, e1, "t1", "旧摘要一", 3)
+    e2 = create_event(conn, "词条二", "weibo")
+    update_event_details(conn, e2, "t2", "归档摘要", 3)
+    set_event_status(conn, e2, "archived")
+
+    n = reset_open_summaries(conn)
+
+    assert n == 1
+    assert get_event(conn, e1).summary == ""  # 开放事件摘要清空待重生成
+    assert get_event(conn, e2).summary == "归档摘要"  # archived 不动

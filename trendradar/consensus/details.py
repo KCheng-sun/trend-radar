@@ -5,15 +5,27 @@ import logging
 import sqlite3
 
 from trendradar.ai.llm import LLMClient
-from trendradar.store import get_event, get_event_terms, update_event_details
+from trendradar.store import get_event, get_event_terms, list_open_events, update_event_details
 
 logger = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = (
     "你是热点事件编辑。对每个事件，根据其关联的热榜词条，给出："
-    "title（不超过20字的事件名）、summary（一句话说清是什么事、影响谁）、"
+    "title（不超过20字的事件名）、"
+    "summary（2-4 句、100-160 字：第一句说清是什么事，"
+    "再补充关键背景、进展或争议点，最后点出影响谁或为何值得关注；"
+    "只依据词条可推断的信息，不编造细节）、"
     "importance（1-5 整数，5 为最重大）。只输出 JSON。"
 )
+
+
+def reset_open_summaries(conn: sqlite3.Connection) -> int:
+    """清空开放事件（active/cooling）的摘要，待下轮或 --refresh 重新生成。"""
+    cur = conn.execute(
+        "UPDATE events SET summary = '' WHERE status IN ('active','cooling') AND summary != ''"
+    )
+    conn.commit()
+    return cur.rowcount
 
 
 def refresh_event_details(
@@ -51,3 +63,24 @@ def refresh_event_details(
         if not title or not summary:
             continue
         update_event_details(conn, eid, title, summary, importance)
+
+
+if __name__ == "__main__":  # python -m trendradar.consensus.details [--refresh]
+    import sys
+
+    from trendradar.config import Settings
+    from trendradar.store import connect
+
+    settings = Settings.load()
+    if not settings.ark_api_key or not settings.ark_model:
+        raise SystemExit("请在 .env 配置 TRENDRADAR_ARK_API_KEY 与 TRENDRADAR_ARK_MODEL")
+    conn = connect(settings.db_path)
+    llm = LLMClient(settings, conn)
+
+    if "--refresh" in sys.argv:
+        cleared = reset_open_summaries(conn)
+        print(f"cleared {cleared} summaries of open events")
+
+    open_ids = [e.event_id for e in list_open_events(conn)]
+    refresh_event_details(conn, llm, open_ids)
+    print(f"details refreshed for {len(open_ids)} open events")

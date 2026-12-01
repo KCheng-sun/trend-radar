@@ -28,7 +28,7 @@
     <div class="meta">
       {% for p in c.platforms %}<span class="badge">{{ p }}</span>{% endfor %}
       共识分 {{ '%.0f'|format(c.score) }}
-      {{ c.spark }}
+      {{ c.spark|safe }}
       <a href="/events/{{ c.event_id }}">详情</a>
     </div>
   </div>

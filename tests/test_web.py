@@ -135,3 +135,12 @@ def test_dev_page():
     response = client.get("/dev")
     assert response.status_code == 200
     assert "user/repo" in response.text
+
+
+def test_svg_not_escaped_on_pages():
+    client, conn = _client()
+    _seed_event(conn)
+    board_html = client.get("/").text
+    assert "<svg" in board_html  # 转义会变成 &lt;svg
+    detail_html = client.get("/events/1").text
+    assert "<polyline" in detail_html

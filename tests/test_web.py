@@ -1,0 +1,137 @@
+import sqlite3
+
+from fastapi.testclient import TestClient
+
+from trendradar.config import Settings
+from trendradar.models import DevBoardItem, RawEntry
+from trendradar.store import (
+    add_event_score,
+    attach_term,
+    create_event,
+    init_db,
+    save_dev_items,
+    save_raw_entries,
+    update_event_details,
+)
+from trendradar.web.app import create_app
+from trendradar.web.svg import curve_svg, sparkline_svg
+
+from datetime import datetime
+
+
+def _conn() -> sqlite3.Connection:
+    from trendradar.store import connect
+
+    return connect(":memory:")
+
+
+def _seed_event(conn) -> int:
+    now = datetime.now()
+    save_raw_entries(
+        conn,
+        [
+            RawEntry("weibo", "词条一", 1, None, now),
+            RawEntry("zhihu", "词条一", 2, None, now),
+            RawEntry("baidu", "词条一", 3, None, now),
+        ],
+    )
+    eid = create_event(conn, "词条一", "weibo")
+    attach_term(conn, eid, "词条一", "zhihu")
+    attach_term(conn, eid, "词条一", "baidu")
+    update_event_details(conn, eid, "事件一标题", "事件一摘要", 4)
+    add_event_score(conn, eid, 80.0)
+    add_event_score(conn, eid, 95.0)
+    return eid
+
+
+def _client(settings: Settings | None = None):
+    conn = _conn()
+    app = create_app(settings or Settings(), conn)
+    return TestClient(app), conn
+
+
+# ---- svg ----
+
+def test_sparkline_svg_shape():
+    svg = sparkline_svg([1.0, 2.0, 3.0])
+    assert svg.startswith("<svg") and svg.rstrip().endswith("</svg>")
+    assert "polyline" in svg
+
+
+def test_sparkline_empty():
+    assert sparkline_svg([]) == "<svg></svg>"
+
+
+def test_curve_empty_no_crash():
+    assert curve_svg([]) == "<svg></svg>"
+
+
+def test_curve_shape():
+    svg = curve_svg([5.0, 10.0, 7.0])
+    assert svg.startswith("<svg") and "polyline" in svg
+
+
+# ---- 鉴权 ----
+
+def test_board_requires_token():
+    settings = Settings(dashboard_token="secret")
+    client, _ = _client(settings)
+    assert client.get("/").status_code == 401
+    assert client.get("/?token=wrong").status_code == 401
+    assert client.get("/?token=secret").status_code == 200
+
+
+def test_token_empty_allows():
+    client, _ = _client()
+    assert client.get("/").status_code == 200
+
+
+def test_header_token_accepted():
+    settings = Settings(dashboard_token="secret")
+    client, _ = _client(settings)
+    assert client.get("/", headers={"X-Token": "secret"}).status_code == 200
+
+
+# ---- 页面 ----
+
+def test_board_lists_events():
+    client, conn = _client()
+    _seed_event(conn)
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "事件一标题" in response.text
+    assert "事件一摘要" in response.text
+    assert "⭐" in response.text
+
+
+def test_board_empty_state():
+    client, _ = _client()
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "暂无数据" in response.text
+
+
+def test_event_detail():
+    client, conn = _client()
+    eid = _seed_event(conn)
+    response = client.get(f"/events/{eid}")
+    assert response.status_code == 200
+    assert "事件一标题" in response.text
+    assert "词条一" in response.text
+
+
+def test_event_detail_404():
+    client, _ = _client()
+    assert client.get("/events/999").status_code == 404
+
+
+def test_dev_page():
+    client, conn = _client()
+    save_dev_items(
+        conn,
+        "github",
+        [DevBoardItem(platform="github", title="user/repo", rank=1, url="https://github.com/user/repo")],
+    )
+    response = client.get("/dev")
+    assert response.status_code == 200
+    assert "user/repo" in response.text

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>热点雷达 · 事件总榜</title>
+<style>
+  body { font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; margin: 0; background: #f7f7f8; color: #222; }
+  header { background: #1f2430; color: #fff; padding: 14px 22px; }
+  header a { color: #9fb3ff; text-decoration: none; margin-left: 14px; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 18px; }
+  .card { background: #fff; border-radius: 10px; padding: 14px 18px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .card h2 { margin: 0 0 6px; font-size: 17px; }
+  .meta { color: #777; font-size: 12px; margin-top: 6px; }
+  .badge { display: inline-block; background: #eef; border-radius: 4px; padding: 1px 7px; margin-right: 4px; font-size: 11px; }
+  .trend-up { color: #c0392b; } .trend-down { color: #27ae60; }
+  .empty { text-align: center; color: #999; padding: 60px 0; }
+</style>
+</head>
+<body>
+<header>热点雷达 · 事件总榜<a href="/dev{% if has_token %}?token={{ request.query_params.get('token','') }}{% endif %}">开发者板块</a></header>
+<div class="wrap">
+{% if cards %}
+  {% for c in cards %}
+  <div class="card">
+    <h2>{{ c.stars }} {{ c.title }} <span class="{% if c.trend == '↑' %}trend-up{% elif c.trend == '↓' %}trend-down{% endif %}">{{ c.trend }}</span></h2>
+    <div>{{ c.summary }}</div>
+    <div class="meta">
+      {% for p in c.platforms %}<span class="badge">{{ p }}</span>{% endfor %}
+      共识分 {{ '%.0f'|format(c.score) }}
+      {{ c.spark }}
+      <a href="/events/{{ c.event_id }}">详情</a>
+    </div>
+  </div>
+  {% endfor %}
+{% else %}
+  <div class="empty">暂无数据，等待下一轮采集…</div>
+{% endif %}
+</div>
+</body>
+</html>

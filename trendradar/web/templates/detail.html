@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>热点雷达 · {{ event.title }}</title>
+<style>
+  body { font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; margin: 0; background: #f7f7f8; color: #222; }
+  header { background: #1f2430; color: #fff; padding: 14px 22px; }
+  header a { color: #9fb3ff; text-decoration: none; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 18px; }
+  .card { background: #fff; border-radius: 10px; padding: 16px 20px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  ul { padding-left: 18px; }
+</style>
+</head>
+<body>
+<header><a href="/">← 返回总榜</a></header>
+<div class="wrap">
+  <div class="card">
+    <h1>{{ stars }} {{ event.title }}</h1>
+    <p>{{ event.summary or '（摘要待生成）' }}</p>
+    <p>状态：{{ event.status }} · 首见：{{ event.first_seen_at.strftime('%m-%d %H:%M') }} · 最近：{{ event.last_seen_at.strftime('%m-%d %H:%M') }}</p>
+  </div>
+  <div class="card">
+    <h2>共识分曲线</h2>
+    {{ curve }}
+  </div>
+  <div class="card">
+    <h2>关联词条</h2>
+    <ul>
+      {% for t in terms %}<li><span class="badge">{{ t.platform }}</span> {{ t.term }}</li>{% endfor %}
+    </ul>
+  </div>
+</div>
+</body>
+</html>

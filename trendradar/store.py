@@ -1,5 +1,6 @@
 """存储层：SQLite schema 与 repository 函数（纯标准库 sqlite3）。"""
 
+import os
 import sqlite3
 from datetime import datetime, timedelta
 
@@ -67,6 +68,15 @@ CREATE TABLE IF NOT EXISTS kv (
     value TEXT NOT NULL
 );
 """
+
+
+def connect(path: str = "data/trendradar.db") -> sqlite3.Connection:
+    """创建跨线程可用连接（Web 路由/调度器共享）并初始化 schema。"""
+    if path != ":memory:":
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    conn = sqlite3.connect(path, check_same_thread=False)
+    init_db(conn)
+    return conn
 
 
 def init_db(conn: sqlite3.Connection) -> None:

@@ -12,7 +12,7 @@ HN_FIXTURE = {
     "hits": [
         {"title": "Show HN: Project A", "url": "https://a.com", "points": 512},
         {"title": "Article B", "url": "https://b.com", "points": 300},
-        {"title": "No url item", "points": 100},
+        {"title": "No url item", "points": 100, "objectID": "39284561"},
     ]
 }
 
@@ -142,3 +142,10 @@ def test_build_dev_collectors_respects_enabled_sources():
     settings = Settings(enabled_sources="github, v2ex")
     collectors = build_dev_collectors(settings)
     assert set(collectors) == {"github", "v2ex"}
+
+
+@respx.mock
+def test_hackernews_no_url_falls_back_to_item_page():
+    respx.get(HN_URL).respond(json=HN_FIXTURE)
+    items = DEV_COLLECTORS["hackernews"](httpx.Client()).collect()
+    assert items[2].url == "https://news.ycombinator.com/item?id=39284561"

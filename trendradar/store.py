@@ -13,7 +13,8 @@ CREATE TABLE IF NOT EXISTS raw_entries (
     term TEXT NOT NULL,
     rank INTEGER NOT NULL,
     heat INTEGER,
-    captured_at TEXT NOT NULL
+    captured_at TEXT NOT NULL,
+    url TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_raw_platform_time ON raw_entries(platform, captured_at);
 
@@ -88,7 +89,15 @@ def connect(path: str = "data/trendradar.db") -> sqlite3.Connection:
 def init_db(conn: sqlite3.Connection) -> None:
     conn.executescript(_SCHEMA)
     _migrate_dev_items_desc(conn)
+    _migrate_raw_entries_url(conn)
     conn.commit()
+
+
+def _migrate_raw_entries_url(conn: sqlite3.Connection) -> None:
+    """老库 raw_entries 无 url 列时补列（幂等）。"""
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(raw_entries)")}
+    if "url" not in cols:
+        conn.execute("ALTER TABLE raw_entries ADD COLUMN url TEXT")
 
 
 def _migrate_dev_items_desc(conn: sqlite3.Connection) -> None:
@@ -110,9 +119,9 @@ def _to_dt(value: str) -> datetime:
 
 def save_raw_entries(conn: sqlite3.Connection, entries: list[RawEntry]) -> None:
     conn.executemany(
-        "INSERT INTO raw_entries(platform, term, rank, heat, captured_at) VALUES (?,?,?,?,?)",
+        "INSERT INTO raw_entries(platform, term, rank, heat, captured_at, url) VALUES (?,?,?,?,?,?)",
         [
-            (e.platform, e.term, e.rank, e.heat, e.captured_at.isoformat())
+            (e.platform, e.term, e.rank, e.heat, e.captured_at.isoformat(), e.url)
             for e in entries
         ],
     )
@@ -135,6 +144,21 @@ def get_current_terms(conn: sqlite3.Connection) -> dict[str, list[tuple[str, int
     for platform, term, rank in rows:
         result.setdefault(platform, []).append((term, rank))
     return result
+
+
+def get_current_urls(conn: sqlite3.Connection) -> dict[tuple[str, str], str]:
+    """每个平台最近一次快照中词条的原始 URL：{(platform, term): url}（无 url 的跳过）。"""
+    rows = conn.execute(
+        """
+        SELECT platform, term, url FROM raw_entries
+        WHERE captured_at = (
+            SELECT MAX(captured_at) FROM raw_entries r2
+            WHERE r2.platform = raw_entries.platform
+        )
+        ORDER BY platform, id
+        """
+    ).fetchall()
+    return {(platform, term): url for platform, term, url in rows if url}
 
 
 def prune_raw_entries(conn: sqlite3.Connection, days: int) -> None:

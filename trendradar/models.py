@@ -18,6 +18,7 @@ class RawEntry:
     rank: int
     heat: int | None
     captured_at: datetime
+    url: str | None = None  # 该词条在原平台的资讯页链接
 
 
 @dataclass

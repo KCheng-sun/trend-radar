@@ -7,6 +7,7 @@ from trendradar.store import (
     attach_term,
     create_event,
     get_current_terms,
+    get_current_urls,
     get_dev_board,
     get_event_scores,
     get_event_terms,
@@ -172,3 +173,42 @@ def test_init_db_migrates_old_dev_items():
     assert "desc" in cols
     board = get_dev_board(conn)
     assert board["hn"][0].title == "t"  # 旧行保留
+
+
+# ---- V1.2: 词条原始 URL ----
+
+def test_raw_entry_url_roundtrip_and_current_urls():
+    conn = _conn()
+    now = datetime.now()
+    save_raw_entries(
+        conn,
+        [
+            RawEntry("zhihu", "词条A", 1, None, now, "https://www.zhihu.com/question/1"),
+            RawEntry("zhihu", "词条B", 2, None, now, None),
+        ],
+    )
+    # 新一轮快照（词条A 仍在榜）
+    save_raw_entries(
+        conn,
+        [RawEntry("zhihu", "词条A", 3, None, now + timedelta(minutes=30), "https://www.zhihu.com/question/1")],
+    )
+
+    urls = get_current_urls(conn)
+
+    assert urls == {("zhihu", "词条A"): "https://www.zhihu.com/question/1"}  # 无 url 的跳过
+
+
+def test_init_db_migrates_raw_entries_url():
+    conn = sqlite3.connect(":memory:")
+    conn.executescript(
+        "CREATE TABLE raw_entries (id INTEGER PRIMARY KEY AUTOINCREMENT, platform TEXT NOT NULL,"
+        " term TEXT NOT NULL, rank INTEGER NOT NULL, heat INTEGER, captured_at TEXT NOT NULL);"
+        "INSERT INTO raw_entries(platform, term, rank, heat, captured_at) VALUES ('weibo','t',1,NULL,'2026-12-01');"
+    )
+    conn.commit()
+
+    init_db(conn)  # 迁移
+
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(raw_entries)")}
+    assert "url" in cols
+    assert conn.execute("SELECT term FROM raw_entries").fetchone()[0] == "t"

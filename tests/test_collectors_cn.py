@@ -13,7 +13,7 @@ BAIDU_FIXTURE = {
         "cards": [
             {
                 "content": [
-                    {"word": "词条一", "hotScore": "456789"},
+                    {"word": "词条一", "hotScore": "456789", "url": "https://www.baidu.com/s?wd=%E8%AF%8D%E6%9D%A1%E4%B8%80"},
                     {"word": "词条二", "hotScore": 12345},
                     {"word": "词条三"},
                 ]
@@ -24,7 +24,7 @@ BAIDU_FIXTURE = {
 
 ZHIHU_FIXTURE = {
     "data": [
-        {"target": {"title": "词条一"}, "detail_text": "2345万热度"},
+        {"target": {"title": "词条一", "url": "https://api.zhihu.com/questions/123456"}, "detail_text": "2345万热度"},
         {"target": {"title": "词条二"}, "detail_text": "热度 678 万"},
         {"target": {"title": "词条三"}, "detail_text": ""},
     ]
@@ -111,3 +111,24 @@ def test_bilibili_malformed_raises():
 
 def test_registry_contains_cn_sources():
     assert {"baidu", "zhihu", "bilibili"} <= set(COLLECTORS)
+
+
+def test_collectors_capture_original_urls():
+    import httpx
+    import respx as _respx
+
+    @_respx.mock
+    def run(platform: str, url: str, fixture: dict):
+        _respx.get(url).respond(json=fixture)
+        collector = COLLECTORS[platform](httpx.Client())
+        return collector.collect()
+
+    baidu = run("baidu", BAIDU_URL, BAIDU_FIXTURE)
+    assert baidu[0].url == "https://www.baidu.com/s?wd=%E8%AF%8D%E6%9D%A1%E4%B8%80"
+    assert baidu[1].url is None
+
+    zhihu = run("zhihu", ZHIHU_URL, ZHIHU_FIXTURE)
+    assert zhihu[0].url == "https://www.zhihu.com/question/123456"  # api 链接转人类页面
+
+    bili = run("bilibili", BILI_URL, BILI_FIXTURE)
+    assert bili[0].url is None  # 关键词广场无原始链接

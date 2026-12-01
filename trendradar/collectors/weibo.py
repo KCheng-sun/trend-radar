@@ -29,6 +29,7 @@ class WeiboCollector(BaseCollector):
             if not term:
                 continue
             heat = item.get("desc_extr")
+            scheme = item.get("scheme")
             entries.append(
                 RawEntry(
                     platform=self.platform,
@@ -36,6 +37,7 @@ class WeiboCollector(BaseCollector):
                     rank=len(entries) + 1,
                     heat=int(heat) if isinstance(heat, (int, float)) else None,
                     captured_at=now,
+                    url=scheme if isinstance(scheme, str) and scheme.startswith("http") else None,
                 )
             )
         if not entries:

@@ -30,7 +30,7 @@ class HackerNewsCollector(BaseDevCollector):
                     platform=self.platform,
                     title=str(title),
                     rank=len(items) + 1,
-                    url=str(hit.get("url") or "https://news.ycombinator.com"),
+                    url=str(hit.get("url") or f"https://news.ycombinator.com/item?id={hit.get('objectID', '')}"),
                     extra=f"{hit.get('points', 0)} pts",
                 )
             )

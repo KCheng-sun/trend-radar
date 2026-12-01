@@ -24,7 +24,7 @@ WEIBO_FIXTURE = {
         "cards": [
             {
                 "card_group": [
-                    {"desc": "词条一", "desc_extr": 123456},
+                    {"desc": "词条一", "desc_extr": 123456, "scheme": "https://m.weibo.cn/search?containerid=xyz"},
                     {"desc": "词条二", "desc_extr": None},
                     {"desc": "词条三"},
                 ]
@@ -46,6 +46,8 @@ def test_weibo_parses_realtime_hot():
     ]
     assert all(e.platform == "weibo" for e in entries)
     assert isinstance(entries[0].captured_at, datetime)
+    assert entries[0].url == "https://m.weibo.cn/search?containerid=xyz"
+    assert entries[1].url is None  # 无 scheme
 
 
 @respx.mock

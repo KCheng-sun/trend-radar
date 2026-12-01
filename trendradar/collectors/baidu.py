@@ -26,6 +26,7 @@ class BaiduCollector(BaseCollector):
             if not term:
                 continue
             heat = item.get("hotScore")
+            item_url = item.get("url")
             entries.append(
                 RawEntry(
                     platform=self.platform,
@@ -33,6 +34,7 @@ class BaiduCollector(BaseCollector):
                     rank=len(entries) + 1,
                     heat=int(heat) if isinstance(heat, (int, float)) or (isinstance(heat, str) and heat.isdigit()) else None,
                     captured_at=now,
+                    url=str(item_url) if isinstance(item_url, str) and item_url.startswith("http") else None,
                 )
             )
         if not entries:

@@ -27,7 +27,8 @@ class ZhihuCollector(BaseCollector):
         now = datetime.now()
         entries: list[RawEntry] = []
         for item in data:
-            term = (item.get("target") or {}).get("title")
+            target = item.get("target") or {}
+            term = target.get("title")
             if not term:
                 continue
             heat = self._parse_heat(item.get("detail_text", ""))
@@ -38,6 +39,7 @@ class ZhihuCollector(BaseCollector):
                     rank=len(entries) + 1,
                     heat=heat,
                     captured_at=now,
+                    url=self._target_url(target),
                 )
             )
         if not entries:
@@ -48,6 +50,17 @@ class ZhihuCollector(BaseCollector):
     def _parse_heat(text: str) -> int | None:
         match = _NUM.search(str(text))
         return int(float(match.group(1))) if match else None
+
+    @staticmethod
+    def _target_url(target: dict) -> str | None:
+        """知乎 api 返回的 target.url 转人类可访问页面。"""
+        url = str(target.get("url") or "").strip()
+        if url.startswith("https://api.zhihu.com/questions/"):
+            return "https://www.zhihu.com/question/" + url.rsplit("/", 1)[-1]
+        if url.startswith("http"):
+            return url
+        tid = target.get("id")
+        return f"https://www.zhihu.com/question/{tid}" if tid else None
 
 
 if __name__ == "__main__":  # spike 入口

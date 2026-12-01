@@ -113,6 +113,33 @@ def test_empty_input_no_llm_call():
     assert result == MergeResult(new_event_ids=[], merged_count=0)
 
 
+def test_two_new_synonymous_terms_merge_via_group():
+    # 计划缺口修复：同批新词条可用 group 合成同一新事件（规格 §8.2 跨平台归并）
+    conn = _conn()
+    llm = FakeLLM(
+        {
+            "assignments": [
+                {"term": "词条甲", "event_id": None, "group": 1},
+                {"term": "词条乙", "event_id": None, "group": 1},
+                {"term": "词条丙", "event_id": None},  # 无 group → 独立新事件
+            ]
+        }
+    )
+
+    result = merge_terms(
+        conn,
+        llm,
+        [_entry("weibo", "词条甲"), _entry("zhihu", "词条乙"), _entry("baidu", "词条丙")],
+    )
+
+    assert len(result.new_event_ids) == 2  # 甲+乙同一事件，丙独立
+    grouped = result.new_event_ids[0]
+    assert {(t.term, t.platform) for t in get_event_terms(conn, grouped)} == {
+        ("词条甲", "weibo"),
+        ("词条乙", "zhihu"),
+    }
+
+
 def test_prompt_contains_active_events_and_new_terms():
     conn = _conn()
     eid = create_event(conn, "事件A", "weibo")

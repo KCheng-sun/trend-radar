@@ -21,7 +21,9 @@ MAX_ACTIVE_EVENTS_IN_PROMPT = 30
 SYSTEM_PROMPT = (
     "你是热点事件归并助手。我会给你当前活跃的热点事件（含已关联词条）和新采集的热榜词条。"
     "请判断每个新词条属于哪个已有事件（同一事件在不同平台/不同说法），"
-    "没有匹配的填 null。只输出 JSON，不要输出其他内容。"
+    "没有匹配的 event_id 填 null。"
+    "若多个新词条属于同一个向不存在的新事件，给它们填相同的 group 数字（如 1、2）；"
+    "独立新词条可不填 group。只输出 JSON，不要输出其他内容。"
 )
 
 
@@ -89,26 +91,36 @@ def merge_terms(
     valid_event_ids = {eid for eid, _ in active_events_payload}
     pending_terms = {(e.term, e.platform) for e in pending}
 
-    assignment_by_term: dict[str, int | None] = {}
+    assignment_by_term: dict[str, tuple[int | None, int | None]] = {}
     for item in response.get("assignments", []):
         if not isinstance(item, dict):
             continue
         term = item.get("term")
         event_id = item.get("event_id")
+        group = item.get("group")
         if term not in {e.term for e in pending}:
             continue  # 未知 term 的 assignment 丢弃
         if event_id is not None and event_id not in valid_event_ids:
             event_id = None  # 幻觉 id → 新建
-        assignment_by_term[term] = event_id
+        assignment_by_term[term] = (
+            event_id,
+            int(group) if isinstance(group, int) else None,
+        )
 
     new_event_ids: list[int] = []
     merged_count = 0
+    group_to_event: dict[int, int] = {}
     for entry in pending:
         if (entry.term, entry.platform) not in pending_terms:
             continue
-        event_id = assignment_by_term.get(entry.term)
+        event_id, group = assignment_by_term.get(entry.term, (None, None))
+        if event_id is None and group is not None and group in group_to_event:
+            event_id = group_to_event[group]  # 同组新词条 → 同一新事件
         if event_id is None:
-            new_event_ids.append(create_event(conn, entry.term, entry.platform))
+            created = create_event(conn, entry.term, entry.platform)
+            new_event_ids.append(created)
+            if group is not None:
+                group_to_event[group] = created
         else:
             attach_term(conn, event_id, entry.term, entry.platform)
             touch_event(conn, event_id)

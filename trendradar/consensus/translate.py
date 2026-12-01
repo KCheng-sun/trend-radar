@@ -14,8 +14,26 @@ BATCH_LIMIT = 40
 
 SYSTEM_PROMPT = (
     "你是标题翻译器。把输入的英文标题或描述翻译成简洁自然的简体中文；"
-    "产品名、库名、公司名等专有名词保留原文。只输出 JSON。"
+    "产品名、库名、公司名等专有名词保留原文。"
+    '输出 JSON，格式：{"translations": [{"orig": 原文, "zh": 中文译文}]}，'
+    "逐条对应输入 texts，不要遗漏。只输出 JSON。"
 )
+
+
+def _parse_response(response: dict, pending: list[str]) -> dict[str, str]:
+    """兼容两种返回：[{orig, zh}] 对象数组，或按序字符串数组。"""
+    zh_map: dict[str, str] = {}
+    items = response.get("translations")
+    if isinstance(items, list):
+        if items and all(isinstance(x, str) for x in items) and len(items) == len(pending):
+            return dict(zip(pending, [x.strip() for x in items]))
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            orig, zh = item.get("orig"), item.get("zh")
+            if orig in set(pending) and isinstance(zh, str) and zh.strip():
+                zh_map[orig] = zh.strip()
+    return zh_map
 
 
 def _has_cjk(text: str) -> bool:
@@ -32,33 +50,30 @@ def translate_texts(
     llm: LLMClient,
     texts: list[str],
     batch_limit: int = BATCH_LIMIT,
+    max_calls: int = 3,
 ) -> dict[str, str]:
-    """批量翻译并写缓存；返回命中+新翻的并集（未翻文本映射为原文）。"""
+    """分批翻译并写缓存；仅缓存成功翻译，未翻条目下轮重试。"""
     unique = [t for t in dict.fromkeys(texts) if t]
     cached = get_translations(conn, unique)
-    pending = [t for t in unique if t not in cached][:batch_limit]
-    if not pending:
-        return cached
-
-    response = llm.chat_json(
-        SYSTEM_PROMPT, json.dumps({"texts": pending}, ensure_ascii=False)
-    )
-    pending_set = set(pending)
-    zh_map: dict[str, str] = {}
-    for item in response.get("translations", []):
-        if not isinstance(item, dict):
-            continue
-        orig = item.get("orig")
-        zh = item.get("zh")
-        if orig in pending_set and isinstance(zh, str) and zh.strip():
-            zh_map[orig] = zh.strip()
-
+    pending = [t for t in unique if t not in cached]
     result = dict(cached)
-    for text in pending:
-        final = zh_map.get(text, text)  # 缺译文 → 存原文，避免每轮重复询问
-        save_translation(conn, text, final)
-        result[text] = final
-    logger.info("translate: %d texts (%d from llm, rest cached/fallback)", len(pending), len(zh_map))
+
+    for _ in range(max_calls):
+        if not pending:
+            break
+        chunk = pending[:batch_limit]
+        response = llm.chat_json(
+            SYSTEM_PROMPT, json.dumps({"texts": chunk}, ensure_ascii=False)
+        )
+        zh_map = _parse_response(response, chunk)
+        for text, zh in zh_map.items():
+            save_translation(conn, text, zh)
+            result[text] = zh
+        pending = [t for t in pending if t not in zh_map]
+
+    if pending:
+        logger.warning("translate: %d texts unresolved (will retry next cycle)", len(pending))
+    logger.info("translate: %d translated this call, %d cached", len(result) - len(cached), len(cached))
     return result
 
 

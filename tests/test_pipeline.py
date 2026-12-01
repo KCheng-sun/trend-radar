@@ -264,6 +264,7 @@ def test_cycle_translates_new_dev_items():
             [
                 DevBoardItem("hackernews", "Show HN: Cool Tool", 1, "https://hn", "100 pts"),
                 DevBoardItem("github", "user/repo", 2, "https://github.com/user/repo", "12 stars", "A great tool"),
+                DevBoardItem("github", "cn/repo", 3, "https://cn", "5 stars", "两小时训出大模型"),  # 中文描述不送翻
             ],
         )
     }

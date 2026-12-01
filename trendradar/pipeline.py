@@ -90,7 +90,7 @@ def run_cycle(
             continue
         for item in items:
             if item.platform == "github":
-                if item.desc:
+                if item.desc and needs_translation(item.desc):
                     dev_texts.append(item.desc)
             elif needs_translation(item.title):
                 dev_texts.append(item.title)

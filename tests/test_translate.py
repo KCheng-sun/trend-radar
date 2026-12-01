@@ -56,14 +56,14 @@ def test_translate_texts_calls_llm_and_caches():
 
 def test_translate_texts_hallucination_and_blank_skipped():
     conn = _conn()
-    llm = FakeLLM(
-        [{"translations": [{"orig": "ghost", "zh": "幽灵"}, {"orig": "Real", "zh": ""}]}]
-    )
+    bad = {"translations": [{"orig": "ghost", "zh": "幽灵"}, {"orig": "Real", "zh": ""}]}
+    llm = FakeLLM([bad, bad, bad])  # 三次重试都不匹配
 
     result = translate_texts(conn, llm, ["Real"])
 
-    assert result == {"Real": "Real"}  # zh 空 → 原文兜底
+    assert result == {}  # 未翻不进返回值
     assert get_translations(conn, ["ghost"]) == {}  # 幻觉 orig 不入库
+    assert get_translations(conn, ["Real"]) == {}  # 失败不缓存 → 下轮重试
 
 
 def test_apply_display():
@@ -96,3 +96,37 @@ def test_display_dev_board():
 
     assert shown["github"][0].title == "user/repo — 一个很棒的工具"
     assert shown["hackernews"][0].title == "英文标题"
+
+
+def test_translate_texts_accepts_list_format():
+    conn = _conn()
+    llm = FakeLLM([{"translations": ["第一译文", "第二译文"]}])  # 字符串数组（按序对应）
+
+    result = translate_texts(conn, llm, ["First text", "Second text"])
+
+    assert result == {"First text": "第一译文", "Second text": "第二译文"}
+
+
+def test_unresolved_texts_not_cached():
+    conn = _conn()
+    bad = {"translations": [{"orig": "ghost", "zh": "幽灵"}]}  # 全部不匹配
+    llm = FakeLLM([bad, bad, bad])
+
+    result = translate_texts(conn, llm, ["Real text"])
+
+    assert result == {}  # 未翻条目返回缺省（渲染时回退原文）
+    assert get_translations(conn, ["Real text"]) == {}  # 不缓存失败 → 下轮重试
+
+
+def test_translate_texts_multiple_batches():
+    conn = _conn()
+    texts = [f"Text number {i}" for i in range(90)]
+
+    def _resp(user: str) -> dict:
+        payload = json.loads(user)
+        return {"translations": [f"译{i}" for i in range(len(payload["texts"]))]}
+
+    llm = FakeLLM([_resp, _resp, _resp])  # 90 条 → 40+40+10 → 3 次调用
+    result = translate_texts(conn, llm, texts)
+    assert llm.calls == 3
+    assert len(result) == 90

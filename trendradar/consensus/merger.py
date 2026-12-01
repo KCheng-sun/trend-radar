@@ -4,7 +4,7 @@ import json
 import logging
 import sqlite3
 
-from trendradar.ai.llm import LLMClient
+from trendradar.ai.llm import LLMClient, LLMDailyLimitExceeded
 from trendradar.models import RawEntry
 from trendradar.store import (
     attach_term,
@@ -18,6 +18,7 @@ from trendradar.store import (
 logger = logging.getLogger(__name__)
 
 MAX_ACTIVE_EVENTS_IN_PROMPT = 30
+MERGE_CHUNK = 40  # 每块最多词条数：思考型模型对超大 payload 会超时
 
 SYSTEM_PROMPT = (
     "你是热点事件归并助手。我会给你当前活跃的热点事件（含已关联词条）和新采集的热榜词条。"
@@ -66,7 +67,35 @@ def merge_terms(
     llm: LLMClient,
     new_entries: list[RawEntry],
 ) -> MergeResult:
-    """把新词条归并到事件：LLM 判定归属；幻觉 id / 未知 term 一律按新建处理。"""
+    """把新词条归并到事件：LLM 判定归属；幻觉 id / 未知 term 一律按新建处理。
+
+    大批次分块调用：单块失败（超时等）只丢该块，其余块照常；
+    后块可见前块新建的事件（跨块可归并）。"""
+    if not new_entries:
+        return MergeResult(new_event_ids=[], merged_count=0)
+
+    all_new_ids: list[int] = []
+    total_merged = 0
+    for start in range(0, len(new_entries), MERGE_CHUNK):
+        batch = new_entries[start : start + MERGE_CHUNK]
+        try:
+            result = _merge_batch(conn, llm, batch)
+        except LLMDailyLimitExceeded:
+            raise
+        except Exception:  # noqa: BLE001
+            logger.warning("merge chunk starting at %d failed, skipped", start, exc_info=True)
+            continue
+        all_new_ids.extend(result.new_event_ids)
+        total_merged += result.merged_count
+    return MergeResult(new_event_ids=all_new_ids, merged_count=total_merged)
+
+
+def _merge_batch(
+    conn: sqlite3.Connection,
+    llm: LLMClient,
+    new_entries: list[RawEntry],
+) -> MergeResult:
+    """单块归并实现：一次 LLM 调用。"""
     if not new_entries:
         return MergeResult(new_event_ids=[], merged_count=0)
 

@@ -149,3 +149,80 @@ def test_prompt_contains_active_events_and_new_terms():
     # FakeLLM 需要记录 user prompt 才能断言 —— 这里直接检查 llm 收到了内容
     assert llm.calls == 1
     assert list_active_events(conn)  # 活动事件仍在
+
+
+import json
+
+
+class SpyLLM:
+    """记录每次调用的 payload。"""
+
+    def __init__(self):
+        self.payloads: list[dict] = []
+
+    def chat_json(self, system: str, user: str, max_retries: int = 2) -> dict:
+        self.payloads.append(json.loads(user))
+        return {"assignments": []}
+
+
+def test_merge_chunks_large_batches():
+    """pending 超过 MERGE_CHUNK 时分块调用，每块 payload 不超限。"""
+    from trendradar.consensus.merger import MERGE_CHUNK
+
+    n = MERGE_CHUNK * 2 + 5
+    conn = _conn()
+    llm = SpyLLM()
+
+    result = merge_terms(conn, llm, [_entry("weibo", f"词条{i}") for i in range(n)])
+
+    assert [len(p["new_terms"]) for p in llm.payloads] == [MERGE_CHUNK, MERGE_CHUNK, 5]
+    assert len(result.new_event_ids) == n
+
+
+def test_merge_cross_chunk_assigns_to_event_created_earlier():
+    """后块词条可归并到前块新建的事件（active events 每块刷新）。"""
+    from trendradar.consensus.merger import MERGE_CHUNK
+
+    conn = _conn()
+
+    class TwoPhaseLLM(SpyLLM):
+        def __init__(self):
+            super().__init__()
+            self.picked_eid: int | None = None
+
+        def chat_json(self, system: str, user: str, max_retries: int = 2) -> dict:
+            payload = json.loads(user)
+            self.payloads.append(payload)
+            if len(self.payloads) == 1:
+                return {"assignments": []}  # 前块各自新建事件
+            self.picked_eid = payload["active_events"][0]["event_id"]
+            return {"assignments": [{"term": "尾词条", "event_id": self.picked_eid}]}
+
+    entries = [_entry("weibo", f"词条{i}") for i in range(MERGE_CHUNK)] + [_entry("zhihu", "尾词条")]
+    llm = TwoPhaseLLM()
+    result = merge_terms(conn, llm, entries)
+
+    assert result.merged_count == 1  # 尾词条跨块并入前块新建的事件
+    assert len(result.new_event_ids) == MERGE_CHUNK
+    tail_event = get_event_terms(conn, llm.picked_eid)
+    assert ("尾词条", "zhihu") in {(t.term, t.platform) for t in tail_event}
+
+
+def test_merge_chunk_failure_skips_only_that_chunk():
+    """单块 LLM 失败（如超时）只丢该块，其余块照常处理。"""
+    from trendradar.consensus.merger import MERGE_CHUNK
+
+    conn = _conn()
+
+    class FlakyLLM(SpyLLM):
+        def chat_json(self, system: str, user: str, max_retries: int = 2) -> dict:
+            payload = json.loads(user)
+            self.payloads.append(payload)
+            if len(self.payloads) == 1:
+                raise TimeoutError("llm timeout")
+            return {"assignments": []}
+
+    n = MERGE_CHUNK * 2
+    result = merge_terms(conn, FlakyLLM(), [_entry("weibo", f"词条{i}") for i in range(n)])
+
+    assert len(result.new_event_ids) == MERGE_CHUNK  # 第一块丢失，第二块保留

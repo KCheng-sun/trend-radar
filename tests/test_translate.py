@@ -71,6 +71,7 @@ def test_apply_display():
         DevBoardItem("github", "user/repo", 1, "https://github.com/user/repo", "1,234 stars", "A great tool"),
         DevBoardItem("hackernews", "English title", 1, "https://hn", "100 pts"),
         DevBoardItem("v2ex", "中文话题", 1, "https://v2ex.com/t/1"),
+        DevBoardItem("github", "cn/repo", 2, "https://cn", "5 stars", "两小时训出大模型"),
     ]
     trans = {"A great tool": "一个很棒的工具", "English title": "英文标题"}
 
@@ -79,6 +80,7 @@ def test_apply_display():
     assert out[0].title == "user/repo — 一个很棒的工具"
     assert out[1].title == "英文标题"
     assert out[2].title == "中文话题"  # 无译文原样
+    assert out[3].title == "cn/repo — 两小时训出大模型"  # 中文描述直接展示
     assert items[1].title == "English title"  # 入参不被修改
     assert out[0].desc == "A great tool" and out[0].extra == "1,234 stars"
 

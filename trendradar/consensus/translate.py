@@ -100,8 +100,10 @@ def apply_display(
     out: list[DevBoardItem] = []
     for item in items:
         if item.platform == "github":
-            zh = trans.get(item.desc) if item.desc else None
-            title = f"{item.title} — {zh}" if zh else item.title
+            text = trans.get(item.desc) if item.desc else None
+            if text is None and item.desc and _has_cjk(item.desc):
+                text = item.desc  # 本就是中文的描述直接展示
+            title = f"{item.title} — {text}" if text else item.title
         else:
             title = trans.get(item.title) or item.title
         out.append(

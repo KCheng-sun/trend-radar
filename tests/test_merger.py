@@ -226,3 +226,35 @@ def test_merge_chunk_failure_skips_only_that_chunk():
     result = merge_terms(conn, FlakyLLM(), [_entry("weibo", f"词条{i}") for i in range(n)])
 
     assert len(result.new_event_ids) == MERGE_CHUNK  # 第一块丢失，第二块保留
+
+
+def test_merge_accepts_matches_key():
+    """模型实际返回 matches 键（同 assignments 语义），必须被接受。"""
+    conn = _conn()
+    eid = create_event(conn, "事件A", "weibo")
+    llm = FakeLLM({"matches": [{"term": "事件A官宣", "event_id": eid}]})
+
+    result = merge_terms(conn, llm, [_entry("zhihu", "事件A官宣")])
+
+    assert result.merged_count == 1
+    assert ("事件A官宣", "zhihu") in {(t.term, t.platform) for t in get_event_terms(conn, eid)}
+
+
+def test_merge_prefers_platform_scoped_assignment():
+    """同词条出现在多平台时，按 (platform, term) 精确匹配优先于仅 term。"""
+    conn = _conn()
+    eid_a = create_event(conn, "事件甲", "weibo")
+    eid_b = create_event(conn, "事件乙", "weibo")
+    llm = FakeLLM(
+        {
+            "matches": [
+                {"platform": "weibo", "term": "同名词条", "event_id": eid_a},
+                {"platform": "zhihu", "term": "同名词条", "event_id": eid_b},
+            ]
+        }
+    )
+
+    merge_terms(conn, llm, [_entry("weibo", "同名词条"), _entry("zhihu", "同名词条")])
+
+    assert ("同名词条", "weibo") in {(t.term, t.platform) for t in get_event_terms(conn, eid_a)}
+    assert ("同名词条", "zhihu") in {(t.term, t.platform) for t in get_event_terms(conn, eid_b)}

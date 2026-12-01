@@ -25,7 +25,10 @@ SYSTEM_PROMPT = (
     "请判断每个新词条属于哪个已有事件（同一事件在不同平台/不同说法），"
     "没有匹配的 event_id 填 null。"
     "若多个新词条属于同一个向不存在的新事件，给它们填相同的 group 数字（如 1、2）；"
-    "独立新词条可不填 group。只输出 JSON，不要输出其他内容。"
+    "独立新词条可不填 group。"
+    "只输出 JSON，格式："
+    '{"assignments": [{"platform": "平台", "term": "词条原文", "event_id": 97, "group": null}]}，'
+    "每个新词条一条。不要输出其他内容。"
 )
 
 
@@ -43,6 +46,48 @@ class MergeResult:
 
     def __repr__(self):
         return f"MergeResult(new_event_ids={self.new_event_ids}, merged_count={self.merged_count})"
+
+
+def _assignment_maps(
+    response: dict,
+    valid_event_ids: set[int],
+    pending_terms: set[str],
+) -> tuple[dict[tuple[str, str], tuple[int | None, int | None]], dict[str, tuple[int | None, int | None]]]:
+    """从响应提取归并表：兼容 assignments / matches 两种键名；返回 (平台精确表, 仅词条表)。"""
+    by_pair: dict[tuple[str, str], tuple[int | None, int | None]] = {}
+    by_term: dict[str, tuple[int | None, int | None]] = {}
+    items: list = []
+    for key in ("assignments", "matches"):
+        value = response.get(key)
+        if isinstance(value, list):
+            items.extend(value)
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        term = item.get("term")
+        if term is None or str(term) not in pending_terms:
+            continue  # 未知 term 的 assignment 丢弃
+        event_id = item.get("event_id")
+        if not isinstance(event_id, int):
+            try:
+                event_id = int(event_id) if event_id is not None else None
+            except (ValueError, TypeError):
+                event_id = None
+        if event_id is not None and event_id not in valid_event_ids:
+            event_id = None  # 幻觉 id → 新建
+        group = item.get("group")
+        if not isinstance(group, int):
+            try:
+                group = int(group) if group is not None else None
+            except (ValueError, TypeError):
+                group = None
+        assignment = (event_id, group)
+        platform = item.get("platform")
+        if isinstance(platform, str) and platform:
+            by_pair[(platform, str(term))] = assignment
+        else:
+            by_term[str(term)] = assignment
+    return by_pair, by_term
 
 
 def _build_prompt_payload(
@@ -120,31 +165,16 @@ def _merge_batch(
     response = llm.chat_json(SYSTEM_PROMPT, user_payload)
 
     valid_event_ids = {eid for eid, _ in active_events_payload}
-    pending_terms = {(e.term, e.platform) for e in pending}
-
-    assignment_by_term: dict[str, tuple[int | None, int | None]] = {}
-    for item in response.get("assignments", []):
-        if not isinstance(item, dict):
-            continue
-        term = item.get("term")
-        event_id = item.get("event_id")
-        group = item.get("group")
-        if term not in {e.term for e in pending}:
-            continue  # 未知 term 的 assignment 丢弃
-        if event_id is not None and event_id not in valid_event_ids:
-            event_id = None  # 幻觉 id → 新建
-        assignment_by_term[term] = (
-            event_id,
-            int(group) if isinstance(group, int) else None,
-        )
+    pending_set = {(e.term, e.platform) for e in pending}
+    by_pair, by_term = _assignment_maps(response, valid_event_ids, {e.term for e in pending})
 
     new_event_ids: list[int] = []
     merged_count = 0
     group_to_event: dict[int, int] = {}
     for entry in pending:
-        if (entry.term, entry.platform) not in pending_terms:
+        if (entry.term, entry.platform) not in pending_set:
             continue
-        event_id, group = assignment_by_term.get(entry.term, (None, None))
+        event_id, group = by_pair.get((entry.platform, entry.term)) or by_term.get(entry.term) or (None, None)
         if event_id is None and group is not None and group in group_to_event:
             event_id = group_to_event[group]  # 同组新词条 → 同一新事件
         if event_id is None:

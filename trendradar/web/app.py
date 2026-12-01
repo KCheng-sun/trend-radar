@@ -68,7 +68,10 @@ def create_app(settings: Settings, conn: sqlite3.Connection) -> FastAPI:
             platforms = [
                 {
                     "name": p,
-                    "url": (urls.get((p, term)) if term else None) or board_url(p) or "#",
+                    "url": (urls.get((p, term)) if term else None)
+                    or (search_url(p, term) if term else None)
+                    or board_url(p)
+                    or "#",
                 }
                 for p, term, _ in best_terms
             ]

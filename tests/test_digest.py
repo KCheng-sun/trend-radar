@@ -163,12 +163,13 @@ def test_render_contains_title_and_sections():
 
 
 def test_render_platforms_linked_to_boards():
+    """无原始链接时优先链接到该词条的搜索页。"""
     conn = _conn()
     _seed_full(conn)
     digest = build_digest(conn)
     html = render_digest_html(digest, datetime.now())
-    assert 'href="https://www.zhihu.com/hot"' in html
-    assert 'm.weibo.cn/search?containerid' in html
+    assert 'href="https://www.zhihu.com/search?q=%E8%AF%8D%E6%9D%A1E1' in html
+    assert 's.weibo.cn/weibo?q=' in html
 
 
 def test_digest_dev_boards_translated():

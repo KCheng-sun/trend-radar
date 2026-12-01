@@ -147,11 +147,12 @@ def test_svg_not_escaped_on_pages():
 
 
 def test_board_badges_link_to_platform_boards():
+    """无原始链接时优先链接到该词条的搜索页。"""
     client, conn = _client()
     _seed_event(conn)
     html = client.get("/").text
-    assert 'm.weibo.cn/search?containerid' in html
-    assert 'href="https://www.zhihu.com/hot"' in html
+    assert 's.weibo.cn/weibo?q=' in html
+    assert 'href="https://www.zhihu.com/search?q=%E8%AF%8D%E6%9D%A1%E4%B8%80' in html
 
 
 def test_detail_terms_link_to_platform_search():

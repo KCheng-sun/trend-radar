@@ -6,7 +6,7 @@ from jinja2 import Environment
 
 from trendradar.consensus.scoring import MIN_CONSENSUS_PLATFORMS, best_terms_by_platform, current_presence
 from trendradar.consensus.translate import display_dev_board
-from trendradar.links import PLATFORM_BOARD
+from trendradar.links import PLATFORM_BOARD, search_url
 from trendradar.models import DevBoardItem
 from trendradar.store import (
     get_current_terms,
@@ -89,7 +89,10 @@ def build_digest(conn, top_n: int = 5) -> Digest | None:
         platforms = [
             (
                 p,
-                (urls.get((p, term)) if term else None) or PLATFORM_BOARD.get(p) or "#",
+                (urls.get((p, term)) if term else None)
+                or (search_url(p, term) if term else None)
+                or PLATFORM_BOARD.get(p)
+                or "#",
             )
             for p, term, _ in best_terms
         ]

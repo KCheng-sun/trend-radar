@@ -6,7 +6,7 @@ PLATFORM_BOARD = {
     "weibo": "https://m.weibo.cn/search?containerid=106003type%3D25%26t%3D3%26filter_type%3Drealtimehot",
     "baidu": "https://top.baidu.com/board?platform=wise&tab=realtime",
     "zhihu": "https://www.zhihu.com/hot",
-    "bilibili": "https://search.bilibili.com/hot?keyword=1",
+    "bilibili": "https://www.bilibili.com/v/popular/rank/search",
     "douyin": "https://www.douyin.com/hot",
 }
 

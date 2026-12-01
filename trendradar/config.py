@@ -6,6 +6,10 @@ import os
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+class ConfigError(Exception):
+    """运行时必需配置缺失。"""
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="TRENDRADAR_",
@@ -66,3 +70,15 @@ class Settings(BaseSettings):
     def load(cls) -> "Settings":
         """从 .env（若存在）与环境变量构造配置。"""
         return cls(_env_file=".env" if os.path.exists(".env") else None)
+
+    def validate_runtime(self) -> None:
+        """入口启动前校验：早报通道必配；仪表盘令牌缺失仅警告。"""
+        import logging
+
+        logger = logging.getLogger(__name__)
+        if not self.smtp_host or not self.digest_to:
+            raise ConfigError("早报推送必需配置缺失：TRENDRADAR_SMTP_HOST / TRENDRADAR_DIGEST_TO")
+        if not self.ark_api_key or not self.ark_model:
+            raise ConfigError("LLM 配置缺失：TRENDRADAR_ARK_API_KEY / TRENDRADAR_ARK_MODEL")
+        if not self.dashboard_token:
+            logger.warning("DASHBOARD_TOKEN 未设置，仪表盘无访问控制（公网部署务必设置）")

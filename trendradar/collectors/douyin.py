@@ -5,14 +5,22 @@ from datetime import datetime
 from trendradar.collectors.base import BaseCollector, CollectorError
 from trendradar.models import RawEntry
 
-API_URL = "https://www.douyin.com/aweme/v1/web/hot/search/list/"
+API_URL = (
+    "https://www.douyin.com/aweme/v1/web/hot/search/list/"
+    "?device_platform=webapp&aid=6383&channel=channel_pc_web&source=6393"
+    "&pc_client_type=1&version_code=170034&version_type=0&cookie_enabled=true"
+    "&screen_width=1920&screen_height=1080&browser_language=zh-CN"
+    "&browser_platform=Win32&browser_name=Chrome&browser_version=124.0.0.0"
+)
+
+REQUEST_HEADERS = {"Referer": "https://www.douyin.com/hot"}
 
 
 class DouyinCollector(BaseCollector):
     platform = "douyin"
 
     def collect(self) -> list[RawEntry]:
-        response = self.client.get(API_URL)
+        response = self.client.get(API_URL, headers=REQUEST_HEADERS)
         try:
             payload = response.json()
             word_list = payload["data"]["word_list"]

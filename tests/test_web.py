@@ -222,3 +222,17 @@ def test_board_badges_dedup_by_platform():
 
     html = client.get("/").text
     assert html.count(">baidu↗</a>") == 1
+
+
+def test_board_caps_to_candidate_pool():
+    """板子只显示分数 Top-N（候选池）；池外小事件不露脸。"""
+    client, conn = _client()
+    for i in range(55):
+        eid = create_event(conn, f"词条{i}", "weibo")
+        update_event_details(conn, eid, f"事件标题{i:02d}", f"摘要{i}", 2)
+        add_event_score(conn, eid, float(i))
+    html = client.get("/").text
+    assert "事件标题54" in html  # 最高分
+    assert "事件标题05" in html  # 第 50 名（池内最后一名）
+    assert "事件标题04" not in html  # 第 51 名，池外
+    assert "事件标题00" not in html

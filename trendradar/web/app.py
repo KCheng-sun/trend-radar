@@ -89,6 +89,7 @@ def create_app(settings: Settings, conn: sqlite3.Connection) -> FastAPI:
                 }
             )
         cards.sort(key=lambda c: c["score"], reverse=True)
+        cards = cards[: settings.candidate_pool_size]  # 与摘要候选池同口径，池外小事件不露脸
         return templates.TemplateResponse(
             request,
             "board.html",

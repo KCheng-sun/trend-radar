@@ -12,7 +12,7 @@ def test_defaults():
     assert s.llm_daily_call_limit == 200
     assert s.smtp_port == 465
     assert s.http_proxy == ""
-    assert s.enabled_sources == "weibo,baidu,zhihu,bilibili,github,hackernews,v2ex"
+    assert s.enabled_sources == "weibo,baidu,zhihu,bilibili,douyin,github,hackernews,v2ex"
     assert s.scoring_w_platform == 10.0
     assert s.scoring_w_rank == 50.0
     assert s.scoring_w_velocity == 1.0
@@ -20,7 +20,7 @@ def test_defaults():
     assert s.raw_retention_days == 14
     assert s.rules == "{}"
     assert s.enabled_list == [
-        "weibo", "baidu", "zhihu", "bilibili",
+        "weibo", "baidu", "zhihu", "bilibili", "douyin",
         "github", "hackernews", "v2ex",
     ]
     assert s.rules_dict == {}

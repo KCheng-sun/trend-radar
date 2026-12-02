@@ -56,3 +56,21 @@ def test_douyin_requests_browser_params_and_referer():
     request = route.calls.last.request
     assert "device_platform=webapp" in str(request.url)
     assert request.headers.get("referer") == "https://www.douyin.com/hot"
+
+
+@respx.mock
+def test_douyin_captures_hot_detail_url():
+    """热搜词条的官方热点详情页 douyin.com/hot/{sentence_id} 作为原文链接。"""
+    fixture = {
+        "status_code": 0,
+        "data": {
+            "word_list": [
+                {"word": "词条一", "position": 1, "sentence_id": "2773646"},
+                {"word": "词条二", "position": 2},  # 无 sentence_id → None（渲染层兜底搜索页）
+            ]
+        },
+    }
+    _mock_douyin().respond(json=fixture)
+    entries = COLLECTORS["douyin"](httpx.Client()).collect()
+    assert entries[0].url == "https://www.douyin.com/hot/2773646"
+    assert entries[1].url is None

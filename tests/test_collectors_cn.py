@@ -141,3 +141,42 @@ def test_collectors_capture_original_urls():
 
     bili = run("bilibili", BILI_URL, BILI_FIXTURE)
     assert bili[0].url is None  # 关键词广场无原始链接
+
+
+BILI_SEARCH_URL = "https://api.bilibili.com/x/web-interface/search/all/v2"
+
+
+@respx.mock
+def test_bilibili_captures_top_video_urls():
+    """二跳搜索：词条→top 视频内容页（bvid 优先，退 arcurl，无结果降级）。"""
+    respx.get(BILI_URL).respond(json=BILI_FIXTURE)
+
+    def handler(request, route):
+        kw = request.url.params.get("keyword")
+        if kw == "词条一":
+            return httpx.Response(200, json={"code": 0, "data": {"result": [
+                {"result_type": "video", "data": [{"bvid": "BV1xx411c", "arcurl": "http://www.bilibili.com/video/av1"}]},
+            ]}})
+        if kw == "词条二":
+            return httpx.Response(200, json={"code": 0, "data": {"result": [
+                {"result_type": "activity", "data": []},
+                {"result_type": "video", "data": [{"arcurl": "http://www.bilibili.com/video/av2"}]},
+            ]}})
+        return httpx.Response(200, json={"code": 0, "data": {"result": []}})
+
+    respx.get(url__startswith=BILI_SEARCH_URL).mock(side_effect=handler)
+    entries = COLLECTORS["bilibili"](httpx.Client()).collect()
+    urls = {e.term: e.url for e in entries}
+    assert urls["词条一"] == "https://www.bilibili.com/video/BV1xx411c"  # bvid 优先
+    assert urls["词条二"] == "http://www.bilibili.com/video/av2"  # 无 bvid 退 arcurl
+    assert urls["词条三"] is None  # 无视频结果 → 渲染层降级搜索页
+
+
+@respx.mock
+def test_bilibili_search_failure_degrades():
+    """搜索被风控（412/非 JSON）不影响榜单采集，url 全部降级 None。"""
+    respx.get(BILI_URL).respond(json=BILI_FIXTURE)
+    respx.get(url__startswith=BILI_SEARCH_URL).respond(status_code=412, text="blocked")
+    entries = COLLECTORS["bilibili"](httpx.Client()).collect()
+    assert len(entries) == 3
+    assert all(e.url is None for e in entries)

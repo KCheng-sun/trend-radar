@@ -37,6 +37,7 @@ class DouyinCollector(BaseCollector):
                 continue
             position = item.get("position")
             heat = item.get("hot_value")
+            sentence_id = item.get("sentence_id")
             entries.append(
                 RawEntry(
                     platform=self.platform,
@@ -44,6 +45,8 @@ class DouyinCollector(BaseCollector):
                     rank=int(position) if isinstance(position, int) and position > 0 else len(entries) + 1,
                     heat=int(heat) if isinstance(heat, (int, float)) else None,
                     captured_at=now,
+                    # 官方热点详情页：话题视频流聚合，优于搜索页
+                    url=f"https://www.douyin.com/hot/{sentence_id}" if sentence_id else None,
                 )
             )
         if not entries:

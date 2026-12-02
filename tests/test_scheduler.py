@@ -60,3 +60,20 @@ def test_validate_runtime_ok_with_smtp_and_warns_without_token(caplog):
         dashboard_token="",
     )
     settings.validate_runtime()  # 不抛
+
+
+def test_jobs_have_misfire_grace():
+    """错过的任务不能被静默丢弃：早报宽限数小时（晚起也补发），采集宽限 15 分钟。
+
+    背景：进程挂起（系统睡眠）超过默认 misfire_grace_time=1s 的任务会被跳过，
+    07:30 的早报在 9 点开机的机器上永远不会发。
+    """
+    settings = Settings(collect_interval_min=30, digest_time="07:30")
+    scheduler = build_scheduler(settings, cycle_fn=_no_op, digest_fn=_no_op)
+    scheduler.start()
+    try:
+        jobs = {j.id: j for j in scheduler.get_jobs()}
+    finally:
+        scheduler.shutdown(wait=False)
+    assert jobs["daily_digest"].misfire_grace_time >= 3 * 3600
+    assert jobs["collect_cycle"].misfire_grace_time >= 15 * 60

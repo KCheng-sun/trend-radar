@@ -34,6 +34,7 @@ def build_scheduler(
         id="collect_cycle",
         max_instances=1,
         coalesce=True,
+        misfire_grace_time=15 * 60,
     )
     scheduler.add_job(
         digest_fn,
@@ -43,5 +44,6 @@ def build_scheduler(
         id="daily_digest",
         max_instances=1,
         coalesce=True,
+        misfire_grace_time=3 * 3600,
     )
     return scheduler

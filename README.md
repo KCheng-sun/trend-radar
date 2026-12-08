@@ -14,20 +14,20 @@
 
 ```bash
 cp .env.example .env
-# 编辑 .env：填入 TRENDRADAR_ARK_API_KEY、SMTP 配置、TRENDRADAR_DIGEST_TO、TRENDRADAR_DASHBOARD_TOKEN
+# 编辑 .env：填入 TRENDRADAR_ZHIPU_API_KEY、SMTP 配置、TRENDRADAR_DIGEST_TO、TRENDRADAR_DASHBOARD_TOKEN
 docker compose up -d
 ```
 
 访问 `http://<服务器>:8000/?token=<你的令牌>`。
 
-模型 ID 默认 `doubao-seed-2.1-pro`（火山方舟编程套餐端点，已验证）。
+模型 ID 默认 `glm-5.4`（智谱 GLM Coding Plan 的 OpenAI 兼容端点 `https://open.bigmodel.cn/api/coding/paas/v4`）。
 
 ## 配置项速查
 
 | 变量 | 默认 | 说明 |
 |---|---|---|
-| `TRENDRADAR_ARK_API_KEY` | （必填） | 火山方舟 API key |
-| `TRENDRADAR_ARK_MODEL` | doubao-seed-2.1-pro | 模型 ID |
+| `TRENDRADAR_ZHIPU_API_KEY` | （必填） | 智谱 GLM Coding Plan API key |
+| `TRENDRADAR_ZHIPU_MODEL` | glm-5.4 | 模型 ID |
 | `TRENDRADAR_SMTP_HOST/PORT/USER/PASS/FROM` | （必填） | SMTP 邮箱（QQ/163 用授权码） |
 | `TRENDRADAR_DIGEST_TO` | （必填） | 早报收件邮箱 |
 | `TRENDRADAR_DASHBOARD_TOKEN` | 空 | 仪表盘访问令牌（公网必设） |

@@ -9,8 +9,8 @@ from trendradar.store import init_db, kv_get, kv_set
 
 def _settings(**kw) -> Settings:
     defaults = dict(
-        ark_api_key="test-key",
-        ark_model="test-model",
+        zhipu_api_key="test-key",
+        zhipu_model="test-model",
         llm_daily_call_limit=3,
     )
     defaults.update(kw)
@@ -116,5 +116,5 @@ def test_client_sets_request_timeout(monkeypatch):
             )
 
     monkeypatch.setattr(llm_mod.openai, "OpenAI", FakeOpenAI)
-    LLMClient(Settings(ark_api_key="k", ark_model="m"))
+    LLMClient(Settings(zhipu_api_key="k", zhipu_model="m"))
     assert captured["timeout"] == llm_mod.REQUEST_TIMEOUT_SECONDS

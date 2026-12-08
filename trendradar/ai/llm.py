@@ -1,4 +1,4 @@
-"""LLM 客户端：火山方舟 OpenAI 兼容端点封装（JSON 模式 + 每日调用限额护栏）。"""
+"""LLM 客户端：智谱 GLM OpenAI 兼容端点封装（JSON 模式 + 每日调用限额护栏）。"""
 
 import json
 import logging
@@ -36,14 +36,14 @@ def _strip_code_fence(text: str) -> str:
 
 
 class LLMClient:
-    """封装 openai SDK 指向火山方舟；conn 存在时启用每日限额护栏。"""
+    """封装 openai SDK 指向智谱开放平台；conn 存在时启用每日限额护栏。"""
 
     def __init__(self, settings: Settings, conn: sqlite3.Connection | None = None):
         self.settings = settings
         self.conn = conn
         self._client = openai.OpenAI(
-            base_url=settings.ark_base_url,
-            api_key=settings.ark_api_key,
+            base_url=settings.zhipu_base_url,
+            api_key=settings.zhipu_api_key,
             timeout=REQUEST_TIMEOUT_SECONDS,
         )
 
@@ -65,7 +65,7 @@ class LLMClient:
     def chat_text(self, system: str, user: str) -> str:
         self._guard()
         response = self._client.chat.completions.create(
-            model=self.settings.ark_model,
+            model=self.settings.zhipu_model,
             messages=[
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},
@@ -80,7 +80,7 @@ class LLMClient:
         last_error: Exception | None = None
         for attempt in range(attempts):
             response = self._client.chat.completions.create(
-                model=self.settings.ark_model,
+                model=self.settings.zhipu_model,
                 messages=[
                     {"role": "system", "content": system},
                     {"role": "user", "content": user},
@@ -103,8 +103,8 @@ class LLMClient:
 
 if __name__ == "__main__":  # spike 入口：python -m trendradar.ai.llm
     settings = Settings.load()
-    if not settings.ark_api_key or not settings.ark_model:
-        raise SystemExit("请在 .env 配置 TRENDRADAR_ARK_API_KEY 与 TRENDRADAR_ARK_MODEL")
+    if not settings.zhipu_api_key or not settings.zhipu_model:
+        raise SystemExit("请在 .env 配置 TRENDRADAR_ZHIPU_API_KEY 与 TRENDRADAR_ZHIPU_MODEL")
     client = LLMClient(settings)
     print(chat := client.chat_text("你是一个回声机器人。", "ping"))
     result = client.chat_json("只输出 JSON。", '请输出 {"status":"ok"} 这个 JSON')

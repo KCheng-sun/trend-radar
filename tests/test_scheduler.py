@@ -55,8 +55,8 @@ def test_validate_runtime_ok_with_smtp_and_warns_without_token(caplog):
     settings = Settings(
         smtp_host="s",
         digest_to="a@b.c",
-        ark_api_key="k",
-        ark_model="m",
+        zhipu_api_key="k",
+        zhipu_model="m",
         dashboard_token="",
     )
     settings.validate_runtime()  # 不抛

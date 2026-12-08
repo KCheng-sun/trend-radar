@@ -23,10 +23,10 @@ class Settings(BaseSettings):
     collect_interval_min: int = 30
     digest_time: str = "07:30"
 
-    # LLM（火山方舟 OpenAI 兼容端点）
-    ark_base_url: str = "https://ark.cn-beijing.volces.com/api/plan/v3"
-    ark_api_key: str = ""
-    ark_model: str = ""
+    # LLM（智谱 GLM OpenAI 兼容端点）
+    zhipu_base_url: str = "https://open.bigmodel.cn/api/coding/paas/v4"
+    zhipu_api_key: str = ""
+    zhipu_model: str = ""
     llm_daily_call_limit: int = 200
 
     # SMTP 邮件推送（早报通道）
@@ -78,7 +78,7 @@ class Settings(BaseSettings):
         logger = logging.getLogger(__name__)
         if not self.smtp_host or not self.digest_to:
             raise ConfigError("早报推送必需配置缺失：TRENDRADAR_SMTP_HOST / TRENDRADAR_DIGEST_TO")
-        if not self.ark_api_key or not self.ark_model:
-            raise ConfigError("LLM 配置缺失：TRENDRADAR_ARK_API_KEY / TRENDRADAR_ARK_MODEL")
+        if not self.zhipu_api_key or not self.zhipu_model:
+            raise ConfigError("LLM 配置缺失：TRENDRADAR_ZHIPU_API_KEY / TRENDRADAR_ZHIPU_MODEL")
         if not self.dashboard_token:
             logger.warning("DASHBOARD_TOKEN 未设置，仪表盘无访问控制（公网部署务必设置）")

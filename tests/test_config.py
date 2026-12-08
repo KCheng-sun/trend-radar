@@ -6,9 +6,9 @@ def test_defaults():
     assert s.db_path == "data/trendradar.db"
     assert s.collect_interval_min == 30
     assert s.digest_time == "07:30"
-    assert s.ark_base_url == "https://ark.cn-beijing.volces.com/api/plan/v3"
-    assert s.ark_api_key == ""
-    assert s.ark_model == ""
+    assert s.zhipu_base_url == "https://open.bigmodel.cn/api/coding/paas/v4"
+    assert s.zhipu_api_key == ""
+    assert s.zhipu_model == ""
     assert s.llm_daily_call_limit == 200
     assert s.smtp_port == 465
     assert s.http_proxy == ""
@@ -27,11 +27,11 @@ def test_defaults():
 
 
 def test_env_override(monkeypatch):
-    monkeypatch.setenv("TRENDRADAR_ARK_API_KEY", "k")
+    monkeypatch.setenv("TRENDRADAR_ZHIPU_API_KEY", "k")
     monkeypatch.setenv("TRENDRADAR_ENABLED_SOURCES", "weibo, zhihu")
     monkeypatch.setenv("TRENDRADAR_RULES", '{"block_terms": ["娱乐"]}')
     s = Settings()
-    assert s.ark_api_key == "k"
+    assert s.zhipu_api_key == "k"
     assert s.enabled_list == ["weibo", "zhihu"]
     assert s.rules_dict == {"block_terms": ["娱乐"]}
 

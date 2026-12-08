@@ -82,8 +82,8 @@ if __name__ == "__main__":  # python -m trendradar.consensus.details [--refresh]
     from trendradar.store import connect
 
     settings = Settings.load()
-    if not settings.ark_api_key or not settings.ark_model:
-        raise SystemExit("请在 .env 配置 TRENDRADAR_ARK_API_KEY 与 TRENDRADAR_ARK_MODEL")
+    if not settings.zhipu_api_key or not settings.zhipu_model:
+        raise SystemExit("请在 .env 配置 TRENDRADAR_ZHIPU_API_KEY 与 TRENDRADAR_ZHIPU_MODEL")
     conn = connect(settings.db_path)
     llm = LLMClient(settings, conn)
 
